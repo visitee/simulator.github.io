@@ -73,6 +73,31 @@ export function grp(x = 0, y = 0, z = 0, ...kids) {
   if (kids.length) g.add(...kids);
   return g;
 }
+/**
+ * A flat shape pulled out along +Z into a solid. The vendored three.js (r175)
+ * returns ExtrudeGeometry without its two end faces, so they are added here.
+ */
+function solid(shape, depth, seg = 16) {
+  const side = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: seg });
+  const sn = side.attributes.normal.array;
+  for (let i = 2; i < sn.length; i += 3) if (Math.abs(sn[i]) > 0.9) return side; // this build makes them itself
+  const top = new THREE.ShapeGeometry(shape, seg).toNonIndexed();
+  const flat = top.attributes.position.array, n = flat.length / 3;
+  const pos = new Float32Array(sn.length + n * 6), nor = new Float32Array(pos.length);
+  pos.set(side.attributes.position.array);
+  nor.set(sn);
+  for (let v = 0; v < n; v++) {
+    const t = sn.length + v * 3, b = sn.length + (n + v - (v % 3) + [0, 2, 1][v % 3]) * 3; // the far face is wound the other way
+    pos.set([flat[v * 3], flat[v * 3 + 1], depth], t);
+    pos.set([flat[v * 3], flat[v * 3 + 1], 0], b);
+    nor[t + 2] = 1;
+    nor[b + 2] = -1;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  return g;
+}
 /** A round bar from a to b. */
 export function rod(a, b, r, mat) {
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b);
@@ -157,46 +182,6 @@ export function buildDrone(P) {
       angle += dt * (6 + power * 44);
       for (const r of spinners) r.rotation.y = angle * r.userData.dir;
       for (const d of discs) d.visible = power > 0.25;
-    },
-  };
-}
-
-/* ---------------------------------------------------------------- chicken */
-
-function buildChicken(P) {
-  const root = grp();
-  for (const s of [-1, 1]) root.add(rod([0, 0.56, s * 0.16], [0, 0.05, s * 0.16], 0.03, P.accent), rbox(0.24, 0.05, 0.15, 0.02, P.accent, 0.05, 0.03, s * 0.16));
-  const hip = grp(0, 0.6, 0);
-  const body = ball(0.42, P.shell, 0, 0.22, 0);
-  body.scale.set(1.18, 0.95, 0.95);
-  hip.add(body, turned(cyl(0.43, 0.43, 0.07, P.dark, -0.06, 0.22, 0, 32), 0, 0, Math.PI / 2 + 0.12));
-  const wings = [-1, 1].map((s) => {
-    const w = grp(0.05, 0.36, s * 0.39);
-    const m = ball(0.21, P.dark, -0.06, -0.1, 0);
-    m.scale.set(1.15, 0.72, 0.28);
-    w.add(m);
-    hip.add(w);
-    return w;
-  });
-  for (let i = 0; i < 3; i++) hip.add(turned(rbox(0.3, 0.05, 0.12, 0.02, P.accent, -0.5, 0.42 + i * 0.04, (i - 1) * 0.1), 0, (i - 1) * -0.35, -0.75 - i * 0.06));
-  const neck = grp(0.34, 0.46, 0);
-  neck.add(rod([0, 0, 0], [0.08, 0.2, 0], 0.07, P.dark), ball(0.215, P.shell, 0.11, 0.32, 0));
-  neck.add(turned(mesh(new THREE.ConeGeometry(0.075, 0.22, 16), P.accent, 0.36, 0.3, 0), 0, 0, -Math.PI / 2));
-  for (let i = 0; i < 3; i++) neck.add(ball(0.055 - i * 0.008, P.accent, 0.16 - i * 0.09, 0.535 - i * 0.012, 0));
-  for (const s of [-1, 1]) neck.add(ball(0.036, P.glow, 0.23, 0.37, s * 0.15));
-  hip.add(neck);
-  root.add(hip, flat(P.shadow, 1.7, 1.1));
-  for (const [x, z] of [[0.92, 0.06], [1.04, -0.08], [0.84, -0.12]]) root.add(ball(0.03, P.accent, x, 0.03, z));
-  return {
-    root,
-    tick(t) {
-      const u = (t % 3) / 3;
-      const k = u < 0.38 ? 0 : u < 0.48 ? smooth((u - 0.38) / 0.1) : u < 0.55 ? 1 - 0.35 * smooth((u - 0.48) / 0.07)
-        : u < 0.62 ? 0.65 + 0.35 * smooth((u - 0.55) / 0.07) : u < 0.76 ? 1 - smooth((u - 0.62) / 0.14) : 0;
-      hip.rotation.z = -k * 0.55;
-      neck.rotation.z = -k * 0.75 + (u > 0.8 && u < 0.95 ? Math.sin((u - 0.8) / 0.15 * Math.PI) * 0.18 : 0);
-      const flap = u > 0.8 && u < 0.98 ? Math.abs(Math.sin((u - 0.8) / 0.18 * Math.PI * 3)) : 0;
-      wings.forEach((w, i) => { w.rotation.x = (i ? 1 : -1) * flap * 0.7; });
     },
   };
 }
@@ -306,140 +291,6 @@ function armDemo(P) {
   };
 }
 
-/* ---------------------------------------------------------------- scooter */
-
-function buildScooter(P) {
-  const root = grp();
-  const ride = grp();
-  const wheels = [-0.62, 0.64].map((x) => {
-    const w = grp(x, 0.21, 0, torus(0.16, 0.055, P.dark), turned(cyl(0.11, 0.11, 0.07, P.accent, 0, 0, 0, 20), Math.PI / 2), box(0.3, 0.03, 0.04, P.shell), box(0.03, 0.3, 0.04, P.shell));
-    ride.add(w);
-    return w;
-  });
-  ride.add(
-    rbox(0.98, 0.07, 0.26, 0.03, P.shell, -0.04, 0.2, 0), rbox(0.6, 0.02, 0.2, 0.008, P.dark, -0.06, 0.245, 0),
-    turned(rbox(0.36, 0.04, 0.13, 0.015, P.dark, -0.62, 0.44, 0), 0, 0, 0.12),
-    rod([-0.5, 0.22, 0], [-0.72, 0.42, 0], 0.02, P.dark),
-    rod([0.42, 0.2, 0], [0.57, 0.5, 0], 0.045, P.dark),
-    rod([0.64, 0.21, 0.07], [0.57, 0.5, 0.04], 0.022, P.dark), rod([0.64, 0.21, -0.07], [0.57, 0.5, -0.04], 0.022, P.dark),
-    rod([0.57, 0.5, 0], [0.4, 1.5, 0], 0.035, P.shell),
-    rod([0.4, 1.5, -0.3], [0.4, 1.5, 0.3], 0.028, P.dark),
-    rod([0.4, 1.5, 0.2], [0.4, 1.5, 0.32], 0.04, P.accent), rod([0.4, 1.5, -0.2], [0.4, 1.5, -0.32], 0.04, P.accent),
-    rbox(0.07, 0.1, 0.14, 0.02, P.dark, 0.43, 1.42, 0), ball(0.055, P.glow, 0.5, 1.2, 0), ball(0.03, P.glow, -0.8, 0.43, 0),
-  );
-  const ground = dashes(P, 3.2);
-  const streaks = [0.5, 0.85, 1.2].map((y, i) => {
-    const s = box(0.5, 0.012, 0.012, P.line, 0, y, (i - 1) * 0.12);
-    root.add(s);
-    return s;
-  });
-  root.add(ride, ground, flat(P.shadow, 2.2, 0.9));
-  return {
-    root,
-    tick(t, dt) {
-      for (const w of wheels) w.rotation.z -= dt * 12;
-      ride.position.y = Math.sin(t * 9) * 0.008;
-      ride.rotation.z = Math.sin(t * 1.3) * 0.012;
-      ground.userData.tick(dt);
-      streaks.forEach((s, i) => {
-        const u = (t * 0.9 + i * 0.37) % 1;
-        s.position.x = -0.7 - u * 1.1;
-        s.scale.x = Math.sin(u * Math.PI);
-      });
-    },
-  };
-}
-
-/* ---------------------------------------------------------------- console */
-
-function buildConsole(P) {
-  const root = grp();
-  const pad = grp(0, 0.95, 0);
-  pad.add(rbox(1.5, 0.62, 0.22, 0.1, P.shell));
-  for (const s of [-1, 1]) {
-    pad.add(turned(mesh(new THREE.CapsuleGeometry(0.19, 0.34, 6, 16), P.shell, s * 0.62, -0.3, 0), 0, 0, s * 0.28));
-    pad.add(rbox(0.34, 0.09, 0.17, 0.03, P.dark, s * 0.5, 0.31, -0.01));
-  }
-  pad.add(rbox(0.3, 0.1, 0.06, 0.02, P.dark, -0.44, 0.07, 0.11), rbox(0.1, 0.3, 0.06, 0.02, P.dark, -0.44, 0.07, 0.11));
-  const buttons = [[0, 0.115], [0.115, 0], [0, -0.115], [-0.115, 0]].map(([x, y]) => {
-    const b = turned(cyl(0.05, 0.05, 0.05, P.dark, 0.44 + x, 0.07 + y, 0.115, 20), Math.PI / 2);
-    pad.add(b);
-    return b;
-  });
-  const sticks = [-1, 1].map((s) => {
-    const st = grp(s * 0.19, -0.14, 0.1, cyl(0.035, 0.035, 0.08, P.dark, 0, 0, 0.03, 12), ball(0.075, P.dark, 0, 0, 0.07));
-    st.children[0].rotation.x = Math.PI / 2;
-    pad.add(turned(cyl(0.1, 0.1, 0.02, P.accent, s * 0.19, -0.14, 0.105, 24), Math.PI / 2), st);
-    return st;
-  });
-  pad.add(rbox(0.3, 0.13, 0.02, 0.008, P.dark, 0, 0.14, 0.11), ball(0.03, P.glow, 0, -0.01, 0.11));
-  const arcs = [0.2, 0.36].map((R) => {
-    const a = torus(R, 0.016, P.accent, 0, 1.42, 0, Math.PI * 0.6);
-    a.rotation.z = Math.PI * 0.2;
-    root.add(a);
-    return a;
-  });
-  root.add(pad, flat(P.shadow, 1.9, 0.9));
-  return {
-    root,
-    tick(t) {
-      pad.position.y = 0.93 + Math.sin(t * 1.25) * 0.04;
-      pad.rotation.set(-0.35 + Math.sin(t * 0.9) * 0.05, 0, Math.sin(t * 1.25) * 0.07);
-      const on = Math.floor(t * 2) % 4;
-      buttons.forEach((b, i) => {
-        b.material = i === on ? P.glow : P.dark;
-        b.position.z = i === on ? 0.1 : 0.115;
-      });
-      sticks.forEach((s, i) => s.rotation.set(Math.sin(t * 2.2 + i * 2) * 0.3, Math.cos(t * 1.7 + i) * 0.3, 0));
-      arcs.forEach((a, i) => {
-        const u = (t / 2.4 + 1 - i * 0.14) % 1;
-        a.visible = u < 0.7;
-        a.scale.setScalar(0.92 + u * 0.14);
-        a.position.y = 1.42 + Math.sin(t * 1.25) * 0.04;
-      });
-    },
-  };
-}
-
-/* --------------------------------------------------------------------- VR */
-
-function buildVR(P) {
-  const root = grp();
-  const hmd = grp(0, 0.95, 0);
-  hmd.add(rbox(1.3, 0.56, 0.5, 0.2, P.shell), rbox(1.14, 0.4, 0.06, 0.03, P.dark, 0, 0.01, 0.235));
-  const scan = box(0.1, 0.34, 0.02, P.glow, 0, 0.01, 0.262);
-  hmd.add(scan);
-  for (const s of [-1, 1]) hmd.add(ball(0.035, P.accent, s * 0.47, 0.14, 0.262), turned(cyl(0.13, 0.13, 0.1, P.accent, s * 0.67, 0, -0.08, 24), 0, 0, Math.PI / 2));
-  const strap = torus(0.64, 0.05, P.dark, 0, 0, -0.1, Math.PI);
-  strap.rotation.x = -Math.PI / 2;
-  strap.scale.y = 1.15;
-  const top = torus(0.52, 0.035, P.dark, 0, -0.12, -0.3, Math.PI * 0.62);
-  top.rotation.y = Math.PI / 2;
-  top.rotation.z = Math.PI * 0.2;
-  hmd.add(strap, top, ball(0.09, P.dark, 0, -0.27, 0.16));
-  const sparks = [[-1.15, 1.5, 0.2], [1.2, 0.5, 0.1], [1.05, 1.62, -0.1]].map((p) => {
-    const s = mesh(new THREE.OctahedronGeometry(0.07), P.glow, ...p);
-    root.add(s);
-    return s;
-  });
-  root.add(hmd, flat(P.shadow, 1.8, 1.0));
-  return {
-    root,
-    tick(t) {
-      hmd.position.y = 0.95 + Math.sin(t * 1.35) * 0.05;
-      hmd.rotation.set(Math.sin(t * 0.8) * 0.05, 0, Math.sin(t * 1.35 + 1) * 0.03);
-      const u = (t % 3.2) / 3.2;
-      scan.position.x = -0.5 + smooth(clamp((u - 0.1) / 0.6, 0, 1)) * 1.0;
-      scan.visible = u > 0.08 && u < 0.74;
-      sparks.forEach((s, i) => {
-        const k = Math.max(0, Math.sin(t * 2.4 + i * 2.1));
-        s.scale.setScalar(0.25 + k);
-        s.rotation.y = t + i;
-      });
-    },
-  };
-}
-
 /* ---------------------------------------------------------------- printer */
 
 export const SHAPES = {
@@ -460,7 +311,7 @@ function gearGeometry() {
   const hole = new THREE.Path();
   hole.absarc(0, 0, 0.24, 0, Math.PI * 2, true);
   s.holes.push(hole);
-  const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false, curveSegments: 16 });
+  const g = solid(s, 1);
   g.rotateX(-Math.PI / 2);
   g.translate(0, -0.5, 0);
   return g;
@@ -555,14 +406,249 @@ function dogDemo(P) {
   return { root, tick(t, dt) { d.gait(t * 7); ground.userData.tick(dt); } };
 }
 
-/** The eight machines of the home page, in the order of its cards. `yaw` is the three-quarter view each is shown from. */
+/* ------------------------------------------------------------------ badge */
+
+function badgeOutline() {
+  const w = 0.5, h = 0.675, r = 0.14, s = new THREE.Shape(), n = 8;
+  [[w - r, -h + r], [w - r, h - r], [-w + r, h - r], [-w + r, -h + r]].forEach(([cx, cy], c) => {
+    for (let i = 0; i <= n; i++) {
+      const a = (c - 1 + i / n) * Math.PI / 2, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+      if (c || i) s.lineTo(x, y);
+      else s.moveTo(x, y);
+    }
+  });
+  s.closePath();
+  return s;
+}
+/** The badge outline as a slab from y0 up, lying flat; `holes` are [x, z, radius]. */
+function slab(mat, y0, depth, holes = []) {
+  const s = badgeOutline();
+  for (const [x, z, r] of holes) {
+    const hole = new THREE.Path();
+    hole.absarc(x, -z, r, 0, Math.PI * 2, true);
+    s.holes.push(hole);
+  }
+  const g = solid(s, depth, 20);
+  g.rotateX(-Math.PI / 2);
+  return mesh(g, mat, 0, y0, 0);
+}
+
+/**
+ * A name badge with a round screen, in six parts. It is built lying on its back:
+ * the face looks up (+Y) and the lanyard end points to -Z. `show(what, name)` draws
+ * the screen: 'off', 'name', 'face' or 'logo'.
+ */
+export function buildBadge(P, rear = P.glow) {
+  const SZ = -0.2, BZ = 0.43, BX = [-0.23, 0, 0.23];
+  const loop = turned(torus(0.2, 0.028, P.dark, 0, -0.07, -0.84), Math.PI / 2);
+  const back = grp(0, 0, 0, slab(rear, -0.12, 0.07), rbox(0.2, 0.06, 0.1, 0.02, P.dark, 0, -0.085, -0.68), loop);
+  const board = grp(0, 0, 0, rbox(0.72, 0.03, 0.44, 0.012, P.dark, 0, -0.035, -0.3), rbox(0.3, 0.035, 0.26, 0.012, P.shell, 0.14, -0.005, -0.3), rbox(0.1, 0.04, 0.16, 0.01, P.shell, -0.3, -0.005, -0.3));
+  for (let i = 0; i < 9; i++) for (const s of [-1, 1]) board.add(box(0.03, 0.014, 0.03, P.accent, -0.3 + i * 0.075, -0.016, -0.3 + s * 0.19));
+  const battery = grp(0, 0, 0, rbox(0.66, 0.06, 0.4, 0.02, P.shell, 0, -0.02, 0.36), box(0.67, 0.062, 0.1, P.accent, 0, -0.02, 0.36), box(0.05, 0.03, 0.12, P.dark, 0.34, -0.02, 0.36));
+
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 256;
+  const g = cv.getContext('2d');
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.325, 48), new THREE.MeshBasicMaterial({ map: tex }));
+  glass.rotation.x = -Math.PI / 2;
+  glass.position.set(0, 0.087, SZ);
+  const screen = grp(0, 0, 0, cyl(0.36, 0.36, 0.07, P.dark, 0, 0.05, SZ, 48), glass, box(0.2, 0.012, 0.16, P.accent, 0, 0.012, SZ + 0.3));
+
+  const front = grp(0, 0, 0, slab(P.accent, -0.05, 0.155, [[0, SZ, 0.335], ...BX.map((x) => [x, BZ, 0.068])]));
+  const caps = grp(0, 0, 0, ...BX.map((x, i) => cyl(0.058, 0.058, 0.09, i === 1 ? P.glow : P.shell, x, 0.085, BZ, 24)));
+
+  function show(what, name) {
+    const TEAL = '#2dd4bf', VIOLET = '#a5a2ff', AMBER = '#fbbf24';
+    g.fillStyle = what === 'off' ? '#05080f' : what === 'face' ? AMBER : '#0b1122';
+    g.fillRect(0, 0, 256, 256);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.lineCap = 'round';
+    if (what === 'name') {
+      g.strokeStyle = TEAL;
+      g.lineWidth = 7;
+      g.beginPath(); g.arc(128, 128, 114, Math.PI * 0.8, Math.PI * 2.2); g.stroke();
+      g.fillStyle = TEAL;
+      g.font = '700 19px Manrope, system-ui, sans-serif';
+      g.fillText('HELLO, I AM', 128, 78);
+      const text = (name || '').trim() || 'YOUR NAME';
+      let px = 60;
+      do { g.font = `800 ${px}px Manrope, system-ui, sans-serif`; px -= 2; } while (g.measureText(text).width > 196 && px > 14);
+      g.fillStyle = '#ffffff';
+      g.fillText(text, 128, 130);
+      g.fillStyle = VIOLET;
+      g.font = '700 17px Manrope, system-ui, sans-serif';
+      g.fillText('9UP LAB', 128, 182);
+    } else if (what === 'face') {
+      g.fillStyle = g.strokeStyle = '#0b1122';
+      g.beginPath(); g.arc(90, 104, 15, 0, Math.PI * 2); g.arc(166, 104, 15, 0, Math.PI * 2); g.fill();
+      g.lineWidth = 13;
+      g.beginPath(); g.arc(128, 126, 62, Math.PI * 0.18, Math.PI * 0.82); g.stroke();
+    } else if (what === 'logo') {
+      const grad = g.createLinearGradient(60, 60, 196, 196);
+      grad.addColorStop(0, TEAL);
+      grad.addColorStop(1, VIOLET);
+      g.strokeStyle = g.fillStyle = grad;
+      g.lineWidth = 19;
+      g.beginPath(); g.arc(128, 128, 70, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.arc(128, 128, 30, 0, Math.PI * 2); g.fill();
+    }
+    tex.needsUpdate = true;
+  }
+  show('off');
+
+  const parts = { back, board, battery, screen, front, caps };
+  return { root: grp(0, 0, 0, ...Object.values(parts)), parts, show };
+}
+
+function badgeDemo(P) {
+  const b = buildBadge(P);
+  const hang = grp(0, 1.72, 0, b.root);
+  b.root.rotation.x = Math.PI / 2; // stand it up: face to +Z, lanyard up
+  b.root.position.y = -0.92;
+  const root = grp(0, 0, 0, hang, flat(P.shadow, 1.3, 0.7));
+  const SHOW = ['name', 'face', 'logo'];
+  let on = -1;
+  return {
+    root,
+    tick(t) {
+      hang.rotation.z = Math.sin(t * 1.5) * 0.09;
+      hang.rotation.y = Math.sin(t * 0.7) * 0.25;
+      const i = Math.floor(t / 2.6) % SHOW.length;
+      if (i !== on) b.show(SHOW[(on = i)], '9up');
+    },
+  };
+}
+
+/* ------------------------------------------------------------------- chip */
+
+function label(text) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const g = c.getContext('2d');
+  g.fillStyle = '#0b1122';
+  g.beginPath(); g.roundRect(3, 9, 122, 46, 23); g.fill();
+  g.fillStyle = '#ffffff';
+  g.font = '700 27px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(text, 64, 33);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false }));
+  s.scale.set(0.34, 0.17, 1);
+  return s;
+}
+
+export const CHIP_PINS = ['3V3', 'GND', 'GPIO 2'];
+
+/**
+ * An ESP32 dev board on a bench mat, with a USB cable and one LED to wire up.
+ * `usb(k)` slides the plug in (k 0..1), `power(on)` and `busy(on)` set the two
+ * lights on the board, `wire(i)` runs the LED's lead to pin i of CHIP_PINS (or
+ * nowhere, for null) and `led(level)` lights the LED, 0..1.
+ */
+export function buildChip(P, wireMat = P.accent) {
+  const root = grp(0, 0, 0, rbox(2.5, 0.1, 1.9, 0.04, P.shell, 0.1, 0.05, 0.25));
+  const lamp = () => new THREE.MeshStandardMaterial({ roughness: 0.4, emissiveIntensity: 0 });
+  const mPower = lamp(), mBusy = lamp(), mLed = lamp();
+  mLed.transparent = true;
+  mLed.opacity = 0.92;
+
+  const BX = -0.1, BZ = -0.3, ROW = 0.27, TOP = 0.22;
+  const board = grp(BX, 0, BZ, rbox(1.5, 0.04, 0.66, 0.02, P.dark, 0, 0.2, 0));
+  for (const s of [-1, 1]) {
+    board.add(box(1.3, 0.09, 0.06, P.dark, 0, 0.145, s * ROW));
+    for (let i = 0; i < 10; i++) board.add(box(0.045, 0.02, 0.045, P.shell, -0.6 + i * 0.133, TOP + 0.008, s * ROW));
+  }
+  board.add(
+    rbox(0.5, 0.07, 0.42, 0.02, P.shell, 0.4, TOP + 0.035, 0), box(0.07, 0.012, 0.4, P.accent, 0.7, TOP + 0.005, 0),
+    rbox(0.22, 0.09, 0.24, 0.02, P.shell, -0.67, TOP + 0.045, 0),
+    rbox(0.16, 0.035, 0.14, 0.01, P.shell, -0.12, TOP + 0.017, 0),
+    box(0.06, 0.03, 0.04, mPower, -0.36, TOP + 0.014, 0.1), box(0.06, 0.03, 0.04, mBusy, -0.36, TOP + 0.014, -0.1),
+  );
+  for (const s of [-1, 1]) board.add(rbox(0.1, 0.04, 0.1, 0.012, P.shell, -0.5, TOP + 0.02, s * 0.2), cyl(0.028, 0.028, 0.03, P.dark, -0.5, TOP + 0.05, s * 0.2, 12));
+  const plug = grp(0, 0, 0, rbox(0.34, 0.12, 0.24, 0.04, P.dark, -1.02, TOP + 0.045, 0), box(0.14, 0.05, 0.17, P.shell, -0.8, TOP + 0.045, 0),
+    rod([-1.15, TOP + 0.045, 0], [-1.7, 0.14, 0.12], 0.035, P.dark), rod([-1.7, 0.14, 0.12], [-3.4, 0.14, 0.7], 0.035, P.dark), ball(0.035, P.dark, -1.7, 0.14, 0.12));
+  board.add(plug);
+  root.add(board);
+
+  // the LED stands on the mat in front of the board; its short leg is already on a ground pin
+  const LX = 0.55, LZ = 0.75, pinAt = (i) => new THREE.Vector3(BX - 0.6 + i * 0.133, TOP + 0.03, BZ + ROW);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: blob(), blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+  halo.position.set(LX, 0.52, LZ);
+  halo.scale.setScalar(1.1);
+  root.add(cyl(0.12, 0.12, 0.16, mLed, LX, 0.45, LZ, 28), ball(0.12, mLed, LX, 0.53, LZ), cyl(0.14, 0.14, 0.03, mLed, LX, 0.37, LZ, 28), halo);
+  for (const s of [-1, 1]) root.add(rod([LX + s * 0.06, 0.1, LZ], [LX + s * 0.06, 0.37, LZ], 0.014, P.shell));
+  const lead = (from, to, mat) => {
+    const mid = from.clone().lerp(to, 0.5);
+    mid.y = 0.62;
+    return mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from, mid, to), 24, 0.022, 8), mat);
+  };
+  root.add(lead(new THREE.Vector3(LX + 0.06, 0.1, LZ + 0.1), pinAt(9), P.dark));
+
+  const SPOTS = [0, 3, 6];
+  const pins = SPOTS.map((spot, i) => {
+    const at = pinAt(spot);
+    const stud = cyl(0.042, 0.042, 0.06, P.glow, at.x, at.y, at.z, 16);
+    const tag = label(CHIP_PINS[i]);
+    tag.position.set(at.x, at.y + 0.2, at.z - 0.1);
+    stud.userData.pin = tag.userData.pin = i;
+    root.add(stud, tag);
+    return [stud, tag];
+  }).flat();
+  plug.traverse((o) => { o.userData.usb = true; });
+
+  let red = null;
+  return {
+    root, pins, plug,
+    usb(k) { plug.position.x = -0.45 * (1 - k); },
+    power(on) { mPower.color.set(on ? 0xff5a5a : 0x5a2a2a); mPower.emissive.set(0xff3030); mPower.emissiveIntensity = on ? 1.6 : 0; },
+    busy(on) { mBusy.color.set(on ? 0x7fb8ff : 0x2a3a5a); mBusy.emissive.set(0x4d9dff); mBusy.emissiveIntensity = on ? 2 : 0; },
+    wire(i) {
+      if (red) { root.remove(red); red.geometry.dispose(); red = null; }
+      if (i != null) root.add((red = lead(new THREE.Vector3(LX - 0.06, 0.1, LZ + 0.1), pinAt(SPOTS[i]), wireMat)));
+    },
+    led(level) {
+      mLed.color.copy(P.accent.color);
+      mLed.emissive.copy(P.accent.color);
+      mLed.emissiveIntensity = 0.04 + level * 2.4;
+      halo.material.color.copy(P.accent.color);
+      halo.material.opacity = level * 0.75;
+    },
+  };
+}
+
+function chipDemo(P) {
+  const c = buildChip(P);
+  c.usb(1);
+  c.power(true);
+  c.busy(false);
+  c.wire(2);
+  const tilt = grp(0, 0.72, 0, c.root);
+  c.root.position.set(-0.1, 0, -0.25);
+  tilt.scale.setScalar(0.62);
+  for (const p of c.pins) if (p.isSprite) p.visible = false;
+  const root = grp(0, 0, 0, tilt, flat(P.shadow, 1.9, 1.0));
+  return {
+    root,
+    tick(t) {
+      tilt.rotation.set(0.6 + Math.sin(t * 0.9) * 0.04, 0, 0);
+      tilt.position.y = 0.72 + Math.sin(t * 1.3) * 0.03;
+      c.led(t % 1.2 < 0.6 ? 1 : 0);
+    },
+  };
+}
+
+/** The six machines of the home page, in the order of its cards. `yaw` is the three-quarter view each is shown from. */
 export const GALLERY = [
   { key: 'drone', yaw: -0.5, build: droneDemo },
-  { key: 'chicken', yaw: -0.45, build: buildChicken },
   { key: 'dog', yaw: -0.5, build: dogDemo },
   { key: 'arm', yaw: -0.15, scale: 0.86, build: armDemo },
-  { key: 'scooter', yaw: -0.45, scale: 1.05, build: buildScooter },
-  { key: 'console', yaw: -0.3, build: buildConsole },
-  { key: 'vr', yaw: -0.55, build: buildVR },
   { key: 'printer', yaw: -0.5, build: printerDemo },
+  { key: 'badge', yaw: 0.3, build: badgeDemo },
+  { key: 'chip', yaw: 0.3, build: chipDemo },
 ];

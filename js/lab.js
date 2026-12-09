@@ -1,10 +1,12 @@
-// 9up Lab — a small hands-on simulator. One three.js renderer, five benches:
+// 9up Lab — a small hands-on simulator. One three.js renderer, seven benches:
 //
 //   build  put a drone together on the factory bench
 //   fly    fly it through three rings and land it
 //   arm    sort blocks into bins with a robot arm
 //   dog    program a robot dog across a floor of cones
 //   print  fill an order on a 3D printer
+//   badge  put a name badge together and switch it on
+//   chip   power an ESP32, wire one LED and load a first program
 //
 // Each bench is a function that builds its scene and side panel the first time
 // it is opened and returns { scene, cam, panel, tick, ... }. The machines come
@@ -12,7 +14,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from '../vendor/three/OrbitControls.js';
-import { palette, buildDrone, buildArm, buildDog, buildPrinter, makePrint, SHAPES, rbox, cyl, ball, torus, grp, rod, smooth } from './models.js';
+import { palette, buildDrone, buildArm, buildDog, buildPrinter, buildBadge, buildChip, CHIP_PINS, makePrint, SHAPES, rbox, cyl, ball, torus, grp, rod, smooth } from './models.js';
 
 const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
@@ -162,48 +164,32 @@ function complete(id, msg) {
 
 /* ============================================================ 1 · factory */
 
-function buildBench() {
-  const scene = makeScene();
-  const P = pal('teal');
-  const drone = buildDrone(P);
-  const home = new THREE.Vector3(0, 1.0, 0);
+/**
+ * The factory bench, shared by the drone and the badge: parts wait on a tray and
+ * fly to the jig when chosen, as long as what they mount to is already there.
+ * PARTS: { key, name, what, needs, scale, mid, why? }; `model.parts[key]` is the
+ * group of each. `on.reset()` and `on.done()` are the bench's own hooks.
+ */
+function assembly(scene, P, model, home, PARTS, first, on) {
   scene.add(cyl(0.6, 0.7, 0.12, P.dark, 0, 0.06, 0, 40), cyl(0.07, 0.07, 0.5, P.dark, 0, 0.37, 0), rbox(0.7, 0.05, 0.6, 0.02, P.shell, 0, 0.645, 0));
   scene.add(rbox(4.9, 0.1, 3.1, 0.04, P.dark, 0, 0.05, 2.9));
   const slotAt = (i) => new THREE.Vector3(((i % 3) - 1) * 1.55, 0.6, 2.2 + Math.floor(i / 3) * 1.4);
-
-  const PARTS = [
-    { key: 'frame', name: 'Frame', what: 'The body and landing skids', needs: [], scale: 0.85, mid: [0, -0.06, 0] },
-    { key: 'arms', name: 'Arms', what: 'Four booms, bolted to the frame', needs: ['frame'], scale: 0.7, mid: [0, 0, 0] },
-    { key: 'motors', name: 'Motors', what: 'One on the end of each arm', needs: ['arms'], scale: 0.7, mid: [0, 0.08, 0] },
-    { key: 'props', name: 'Propellers', what: 'Pressed onto the motor shafts', needs: ['motors'], scale: 0.7, mid: [0, 0.18, 0] },
-    { key: 'battery', name: 'Battery', what: 'Slung under the frame', needs: ['frame'], scale: 1.3, mid: [0, -0.13, 0] },
-    { key: 'camera', name: 'Camera', what: 'Gimbal on the nose of the frame', needs: ['frame'], scale: 1.5, mid: [0.44, -0.07, 0] },
-  ];
   const byKey = Object.fromEntries(PARTS.map((p) => [p.key, p]));
+  const placed = new Set();
+  const A = { built: false, time: 0, say: sayer(first), list: h('ol', { class: 'steps' }), reset, click(ray) { const k = keyOf(ray); if (k) choose(k); }, hover: (ray) => !A.built && !!keyOf(ray), tick };
   PARTS.forEach((p, i) => {
-    p.g = drone.parts[p.key];
+    p.g = model.parts[p.key];
     p.g.userData.key = p.key;
     p.slot = slotAt(i).sub(new THREE.Vector3(...p.mid).multiplyScalar(p.scale));
     scene.add(rbox(1.3, 0.02, 1.2, 0.008, P.shell, slotAt(i).x, 0.105, slotAt(i).z));
-  });
-
-  const placed = new Set();
-  let flying = false, lift = 0, time = 0;
-  const say = sayer('Start with the part everything else bolts to.');
-  const list = h('ol', { class: 'steps' });
-  const after = h('div', { class: 'row', hidden: true },
-    h('button', { class: 'btn primary', type: 'button', onclick: () => go('fly') }, 'Take it flying →'),
-    h('button', { class: 'btn', type: 'button', onclick: reset }, 'Take it apart'));
-  PARTS.forEach((p) => {
     p.li = h('li', null, h('button', { type: 'button', onclick: () => choose(p.key) }, p.mark = h('i', null, '+'), h('div', null, h('b', null, p.name), h('span', null, p.what))));
-    list.append(p.li);
+    A.list.append(p.li);
   });
 
   function reset() {
     placed.clear();
-    flying = false;
-    lift = 0;
-    scene.remove(drone.root);
+    A.built = false;
+    scene.remove(model.root);
     for (const p of PARTS) {
       scene.add(p.g);
       p.g.position.copy(p.slot);
@@ -213,79 +199,105 @@ function buildBench() {
       p.li.className = '';
       p.mark.textContent = '+';
     }
-    drone.spin(0, 0);
-    after.hidden = true;
-    say.set('Start with the part everything else bolts to.');
+    A.say.set(first);
+    on.reset();
   }
   function choose(key) {
     const p = byKey[key];
-    if (placed.has(key) || p.anim || flying) return;
+    if (placed.has(key) || p.anim || A.built) return;
     const missing = p.needs.filter((k) => !placed.has(k) && !byKey[k].anim);
     if (missing.length) {
       p.shake = 0;
-      say.set(`The ${p.name.toLowerCase()} mount on the ${byKey[missing[0]].name.toLowerCase()}. Fit that first.`, 'bad');
+      A.say.set(`${p.why || `The ${p.name.toLowerCase()} mount on the ${byKey[missing[0]].name.toLowerCase()}.`} Fit the ${byKey[missing[0]].name.toLowerCase()} first.`, 'bad');
       return;
     }
     p.anim = { t: 0, from: p.g.position.clone() };
-    say.set(`${p.name}: ${p.what.toLowerCase()}.`);
+    A.say.set(`${p.name}: ${p.what.toLowerCase()}.`);
   }
   function finish() {
-    flying = true;
-    scene.add(drone.root);
-    drone.root.position.copy(home);
-    for (const p of PARTS) { drone.root.add(p.g); p.g.position.set(0, 0, 0); }
-    after.hidden = false;
-    say.set('Six parts, one drone. Props are spinning — it flies.', 'ok');
-    complete('build', 'Drone assembled ✓');
+    A.built = true;
+    scene.add(model.root);
+    model.root.position.copy(home);
+    model.root.rotation.set(0, 0, 0);
+    model.root.scale.setScalar(1);
+    for (const p of PARTS) { model.root.add(p.g); p.g.position.set(0, 0, 0); }
+    on.done();
   }
-  reset();
-
-  const liveParts = () => PARTS.filter((p) => !placed.has(p.key) && !p.anim).map((p) => p.g);
   const keyOf = (ray) => {
-    let o = ray.intersectObjects(liveParts(), true)[0]?.object;
+    let o = ray.intersectObjects(PARTS.filter((p) => !placed.has(p.key) && !p.anim).map((p) => p.g), true)[0]?.object;
     while (o && !o.userData.key) o = o.parent;
     return o?.userData.key;
   };
+  function tick(dt) {
+    A.time += dt;
+    PARTS.forEach((p, i) => {
+      if (p.anim) {
+        p.anim.t += dt / 0.9;
+        const k = smooth(Math.min(1, p.anim.t));
+        p.g.position.lerpVectors(p.anim.from, home, k);
+        p.g.position.y += Math.sin(k * Math.PI) * 0.9;
+        p.g.scale.setScalar(lerp(p.scale, 1, k));
+        if (p.anim.t >= 1) {
+          p.anim = null;
+          placed.add(p.key);
+          p.li.className = 'done';
+          p.mark.textContent = '✓';
+          if (placed.size === PARTS.length) finish();
+        }
+      } else if (!placed.has(p.key)) {
+        p.g.position.copy(p.slot);
+        p.g.position.y += Math.sin(A.time * 1.5 + i) * 0.04;
+        if (p.shake != null) {
+          p.shake += dt / 0.45;
+          p.g.position.x += Math.sin(p.shake * 28) * 0.06 * (1 - p.shake);
+          if (p.shake >= 1) p.shake = null;
+        }
+      }
+    });
+  }
+  reset();
+  return A;
+}
+
+function buildBench() {
+  const scene = makeScene();
+  const P = pal('teal');
+  const drone = buildDrone(P);
+  const home = new THREE.Vector3(0, 1.0, 0);
+  let lift = 0;
+  const after = h('div', { class: 'row', hidden: true },
+    h('button', { class: 'btn primary', type: 'button', onclick: () => go('fly') }, 'Take it flying →'),
+    h('button', { class: 'btn', type: 'button', onclick: () => A.reset() }, 'Take it apart'));
+  const A = assembly(scene, P, drone, home, [
+    { key: 'frame', name: 'Frame', what: 'The body and landing skids', needs: [], scale: 0.85, mid: [0, -0.06, 0] },
+    { key: 'arms', name: 'Arms', what: 'Four booms, bolted to the frame', needs: ['frame'], scale: 0.7, mid: [0, 0, 0] },
+    { key: 'motors', name: 'Motors', what: 'One on the end of each arm', needs: ['arms'], scale: 0.7, mid: [0, 0.08, 0] },
+    { key: 'props', name: 'Propellers', what: 'Pressed onto the motor shafts', needs: ['motors'], scale: 0.7, mid: [0, 0.18, 0] },
+    { key: 'battery', name: 'Battery', what: 'Slung under the frame', needs: ['frame'], scale: 1.3, mid: [0, -0.13, 0] },
+    { key: 'camera', name: 'Camera', what: 'Gimbal on the nose of the frame', needs: ['frame'], scale: 1.5, mid: [0.44, -0.07, 0] },
+  ], 'Start with the part everything else bolts to.', {
+    reset() { lift = 0; drone.spin(0, 0); after.hidden = true; },
+    done() {
+      after.hidden = false;
+      A.say.set('Six parts, one drone. Props are spinning — it flies.', 'ok');
+      complete('build', 'Drone assembled ✓');
+    },
+  });
 
   return {
     scene, cam: [[0, 5.4, 8.8], [0, 0.5, 1.7]],
     hint: 'Click a part on the tray to fit it · drag to look around',
     panel: [...intro(1, 'Assemble a drone', 'Six parts sit on the tray. Fit them onto the jig in an order that works — a part can only go on once the thing it mounts to is there.'),
-      h('div', { class: 'box' }, h('h2', null, 'Parts'), list), say.el, h('div', { style: 'margin-top:14px' }, after)],
-    click(ray) { const k = keyOf(ray); if (k) choose(k); },
-    hover: (ray) => !flying && !!keyOf(ray),
+      h('div', { class: 'box' }, h('h2', null, 'Parts'), A.list), A.say.el, h('div', { style: 'margin-top:14px' }, after)],
+    click: A.click, hover: A.hover,
     tick(dt) {
-      time += dt;
-      PARTS.forEach((p, i) => {
-        if (p.anim) {
-          p.anim.t += dt / 0.9;
-          const k = smooth(Math.min(1, p.anim.t));
-          p.g.position.lerpVectors(p.anim.from, home, k);
-          p.g.position.y += Math.sin(k * Math.PI) * 0.9;
-          p.g.scale.setScalar(lerp(p.scale, 1, k));
-          if (p.anim.t >= 1) {
-            p.anim = null;
-            placed.add(p.key);
-            p.li.className = 'done';
-            p.mark.textContent = '✓';
-            if (placed.size === PARTS.length) finish();
-          }
-        } else if (!placed.has(p.key)) {
-          p.g.position.copy(p.slot);
-          p.g.position.y += Math.sin(time * 1.5 + i) * 0.04;
-          if (p.shake != null) {
-            p.shake += dt / 0.45;
-            p.g.position.x += Math.sin(p.shake * 28) * 0.06 * (1 - p.shake);
-            if (p.shake >= 1) p.shake = null;
-          }
-        }
-      });
-      if (flying) {
-        lift = Math.min(1, lift + dt / 1.6);
-        drone.spin(dt, lift);
-        drone.root.position.y = home.y + smooth(lift) * 0.8 + Math.sin(time * 1.6) * 0.06 * lift;
-        drone.root.rotation.set(Math.sin(time * 0.9) * 0.05 * lift, time * 0.25 * lift, Math.cos(time * 1.3) * 0.05 * lift);
-      }
+      A.tick(dt);
+      if (!A.built) return;
+      const time = A.time;
+      lift = Math.min(1, lift + dt / 1.6);
+      drone.spin(dt, lift);
+      drone.root.position.y = home.y + smooth(lift) * 0.8 + Math.sin(time * 1.6) * 0.06 * lift;
+      drone.root.rotation.set(Math.sin(time * 0.9) * 0.05 * lift, time * 0.25 * lift, Math.cos(time * 1.3) * 0.05 * lift);
     },
   };
 }
@@ -767,6 +779,171 @@ function printBench() {
   };
 }
 
+/* ============================================================== 6 · badge */
+
+function badgeBench() {
+  const scene = makeScene();
+  const P = pal('violet');
+  const badge = buildBadge(P, tint('amber'));
+  const home = new THREE.Vector3(0, 0.8, 0);
+  const SCREENS = ['name', 'face', 'logo'];
+  let lift = 0, screen = 0;
+  const nameIn = h('input', { class: 'field', type: 'text', maxLength: 14, placeholder: 'Type your name', autocomplete: 'off', 'aria-label': 'Name on the badge', oninput: () => { screen = 0; draw(); } });
+  const draw = () => badge.show(A.built ? SCREENS[screen] : 'off', nameIn.value);
+  const flip = (d) => { screen = (screen + d + SCREENS.length) % SCREENS.length; draw(); };
+  const after = h('div', { hidden: true },
+    h('div', { class: 'box' }, h('h2', null, 'Your badge'), nameIn,
+      h('div', { class: 'row', style: 'margin-top:10px' }, h('button', { class: 'btn', type: 'button', onclick: () => flip(-1) }, '◀ Previous screen'), h('button', { class: 'btn', type: 'button', onclick: () => flip(1) }, 'Next screen ▶'))),
+    h('div', { class: 'row', style: 'margin-top:14px' }, h('button', { class: 'btn primary', type: 'button', onclick: () => go('chip') }, 'Meet the chip inside →'), h('button', { class: 'btn', type: 'button', onclick: () => A.reset() }, 'Take it apart')));
+  const A = assembly(scene, P, badge, home, [
+    { key: 'back', name: 'Rear shell', what: 'The tray everything sits in, with the lanyard loop', needs: [], scale: 0.62, mid: [0, -0.08, -0.18] },
+    { key: 'board', name: 'Chip board', what: 'An ESP32, the brain of the badge', needs: ['back'], scale: 1, mid: [0, -0.03, -0.3], why: 'The chip board screws into the rear shell.' },
+    { key: 'battery', name: 'Battery', what: 'Rechargeable, tucked in below the board', needs: ['back'], scale: 1, mid: [0, -0.02, 0.36], why: 'The battery sits in the rear shell.' },
+    { key: 'screen', name: 'Round screen', what: 'Plugs into the chip board with a ribbon', needs: ['board'], scale: 1.1, mid: [0, 0.05, -0.2], why: 'The screen has nothing to plug into yet.' },
+    { key: 'front', name: 'Front shell', what: 'Closes the case around the screen', needs: ['screen', 'battery'], scale: 0.62, mid: [0, 0.03, 0], why: 'The front shell closes the case, so it goes on after what is inside.' },
+    { key: 'caps', name: 'Buttons', what: 'Three caps pressed in from the front', needs: ['front'], scale: 1.5, mid: [0, 0.085, 0.43], why: 'The button caps sit in the holes of the front shell.' },
+  ], 'Start with the shell everything else sits in.', {
+    reset() { lift = 0; screen = 0; after.hidden = true; badge.show('off'); },
+    done() {
+      after.hidden = false;
+      draw();
+      A.say.set('Six parts, one badge. The screen is on — put your name on it.', 'ok');
+      complete('badge', 'Badge assembled ✓');
+    },
+  });
+
+  return {
+    scene, cam: [[0, 5.4, 8.8], [0, 0.5, 1.7]],
+    hint: 'Click a part on the tray to fit it · drag to look around',
+    panel: [...intro(6, 'Build a name badge', 'A badge with a screen is a small computer in a case. Six parts sit on the tray — stack them from the back to the front, then switch it on and put your name on it.'),
+      h('div', { class: 'box' }, h('h2', null, 'Parts'), A.list), A.say.el, after],
+    click: A.click, hover: A.hover,
+    tick(dt) {
+      A.tick(dt);
+      if (!A.built) return;
+      lift = Math.min(1, lift + dt / 1.4);
+      const k = smooth(lift), t = A.time;
+      // off the jig, stood up and held towards the camera so the screen can be read
+      badge.root.position.set(0, home.y + k * 1.25 + Math.sin(t * 1.4) * 0.04 * k, k * 2.6);
+      badge.root.rotation.set(k * 0.95, 0, Math.sin(t * 0.8) * 0.3 * k);
+      badge.root.scale.setScalar(1 + k * 0.7);
+    },
+  };
+}
+
+/* =============================================================== 7 · chip */
+
+function chipBench() {
+  const scene = makeScene();
+  const P = pal('teal');
+  const chip = buildChip(P, tint('red'));
+  scene.add(chip.root);
+  const GPIO = CHIP_PINS.indexOf('GPIO 2');
+  const PROGS = {
+    blink: { name: 'Blink', level: (t, ms) => (t % (2 * ms) < ms ? 1 : 0),
+      code: (ms) => `void loop() {\n  digitalWrite(2, HIGH);  // LED on\n  delay(${ms});\n  digitalWrite(2, LOW);   // LED off\n  delay(${ms});\n}` },
+    pulse: { name: 'Pulse', level: (t, ms) => 0.5 - 0.5 * Math.cos((t / ms) * Math.PI),
+      code: (ms) => `void loop() {\n  for (int b = 0; b <= 255; b++) {\n    analogWrite(2, b);    // brighter\n    delay(${Math.max(1, Math.round(ms / 255))});\n  }\n  for (int b = 255; b >= 0; b--) {\n    analogWrite(2, b);    // dimmer\n    delay(${Math.max(1, Math.round(ms / 255))});\n  }\n}` },
+    sos: { name: 'SOS',
+      level(t, ms) {
+        const u = ms / 3;
+        let x = (t / u) % 34; // S: 3 dots, O: 3 dashes, S: 3 dots, then a pause
+        for (const len of [1, 1, 1, 3, 3, 3, 1, 1, 1]) {
+          if (x < len) return 1;
+          x -= len + 1;
+          if (x < 0) return 0;
+        }
+        return 0;
+      },
+      code: (ms) => `void loop() {\n  flash(3, ${Math.round(ms / 3)});   // S  · · ·\n  flash(3, ${ms});   // O  – – –\n  flash(3, ${Math.round(ms / 3)});   // S  · · ·\n  delay(${Math.round(ms / 3) * 7});\n}` },
+  };
+  const s = { usb: false, plugK: 0, pin: null, prog: 'blink', ms: 500, loaded: null, loading: 0, t: 0 };
+  const say = sayer('');
+  const usbBtn = h('button', { class: 'btn primary', type: 'button', onclick: () => plugIn(!s.usb) }, 'Plug in USB');
+  const pinBtns = CHIP_PINS.map((name, i) => h('button', { class: 'btn', type: 'button', onclick: () => setPin(i) }, name));
+  const progBtns = Object.entries(PROGS).map(([k, p]) => { const b = h('button', { class: 'btn', type: 'button', onclick: () => { s.prog = k; sync(); } }, p.name); b.value = k; return b; });
+  const speedOut = h('output', null, '');
+  const speed = h('input', { type: 'range', min: 100, max: 1000, step: 50, value: s.ms, oninput: () => { s.ms = +speed.value; sync(); } });
+  const code = h('pre', { class: 'code' });
+  const bar = h('div', { style: 'transform:scaleX(0)' });
+  const upBtn = h('button', { class: 'btn primary', type: 'button', onclick: upload }, 'Upload ▶');
+
+  function sync() {
+    usbBtn.textContent = s.usb ? 'Unplug USB' : 'Plug in USB';
+    usbBtn.classList.toggle('primary', !s.usb);
+    pinBtns.forEach((b, i) => b.classList.toggle('on', i === s.pin));
+    progBtns.forEach((b) => b.classList.toggle('on', b.value === s.prog));
+    speedOut.textContent = s.ms + ' ms';
+    code.textContent = PROGS[s.prog].code(s.ms);
+    upBtn.disabled = !s.usb || !!s.loading;
+    upBtn.classList.toggle('primary', s.usb);
+    const edited = s.loaded && (s.loaded.prog !== s.prog || s.loaded.ms !== s.ms);
+    if (s.loading) return;
+    if (!s.usb) say.set(s.loaded ? 'Unplugged. The program stays in the chip’s memory — plug it back in and it starts again.' : 'The board has no power yet. Plug in the USB cable.');
+    else if (s.pin === 0) say.set('3V3 is always on, so the LED is lit all the time and the chip cannot switch it. Try another pin.', 'bad');
+    else if (s.pin === 1) say.set('Now both legs are on ground: no current flows and the LED stays dark. Try another pin.', 'bad');
+    else if (s.pin == null) say.set(s.loaded ? 'The program is switching GPIO 2, but nothing is wired to it. Run the LED’s long leg there.' : 'The red power light is on. Now run the LED’s long leg to a pin.');
+    else if (!s.loaded) say.set('GPIO 2 is a pin a program can switch on and off. Pick a program and press Upload.');
+    else if (edited) say.set('The code has changed. Press Upload to send the new version to the chip.');
+    else say.set(`“${PROGS[s.loaded.prog].name}” is running on the chip. Change the program or the speed and upload again.`, 'ok');
+  }
+  function plugIn(on) {
+    s.usb = on;
+    s.t = 0;
+    if (!on) s.loading = 0;
+    sync();
+  }
+  function setPin(i) {
+    s.pin = s.pin === i ? null : i;
+    chip.wire(s.pin);
+    sync();
+    if (s.usb && s.loaded && s.pin === GPIO) complete('chip', 'First program running ✓');
+  }
+  function upload() {
+    if (!s.usb || s.loading) return;
+    s.loading = 0.001;
+    sync();
+    say.set('Uploading over USB…');
+  }
+  sync();
+
+  const hit = (ray) => ray.intersectObjects([...chip.pins, chip.plug], true)[0]?.object.userData;
+  return {
+    scene, cam: [[0.25, 2.6, 3.1], [0.05, 0.2, 0.25]],
+    hint: 'Three steps in the panel · you can also click the cable and the glowing pins',
+    panel: [...intro(7, 'Set up a chip', 'This is an ESP32: a whole computer on a board the size of a stick of gum. Give it power, wire one LED to a pin, and load your first program.'),
+      say.el,
+      h('div', { class: 'box' }, h('h2', null, '1 · Power'), h('div', { class: 'row' }, usbBtn)),
+      h('div', { class: 'box' }, h('h2', null, '2 · Wire the LED'), h('p', { class: 'note', style: 'margin:0 0 10px' }, 'The short leg is already on ground. The long leg goes to…'), h('div', { class: 'row' }, pinBtns)),
+      h('div', { class: 'box' }, h('h2', null, '3 · Program'), h('div', { class: 'row' }, progBtns), h('label', { class: 'slide', style: 'grid-template-columns:62px 1fr 60px' }, 'Speed', speed, speedOut), code,
+        h('div', { class: 'meter' }, bar), h('div', { class: 'row', style: 'margin-top:14px' }, upBtn))],
+    click(ray) { const u = hit(ray); if (u?.usb) plugIn(!s.usb); else if (u?.pin != null) setPin(u.pin); },
+    hover: (ray) => { const u = hit(ray); return !!u && (u.usb || u.pin != null); },
+    tick(dt) {
+      s.t += dt;
+      s.plugK = clamp(s.plugK + (s.usb ? dt : -dt) / 0.35, 0, 1);
+      chip.usb(smooth(s.plugK));
+      const powered = s.usb && s.plugK === 1;
+      if (s.loading) {
+        s.loading = powered ? s.loading + dt / 1.6 : s.loading;
+        if (s.loading >= 1) {
+          s.loading = 0;
+          s.loaded = { prog: s.prog, ms: s.ms };
+          s.t = 0;
+          sync();
+          if (s.pin === GPIO) complete('chip', 'First program running ✓');
+          else toast('Program uploaded ✓');
+        }
+      }
+      bar.style.transform = `scaleX(${s.loading})`;
+      chip.power(powered);
+      chip.busy(powered && !!s.loading && s.t % 0.12 < 0.06);
+      const out = powered && s.loaded && !s.loading ? PROGS[s.loaded.prog].level(s.t * 1000, s.loaded.ms) : 0;
+      chip.led(!powered ? 0 : s.pin === 0 ? 1 : s.pin === GPIO ? out : 0);
+    },
+  };
+}
+
 /* ------------------------------------------------------------------ rooms */
 
 const BENCHES = [
@@ -775,6 +952,8 @@ const BENCHES = [
   { id: 'arm', name: 'Pick & place', make: armBench },
   { id: 'dog', name: 'Program', make: dogBench },
   { id: 'print', name: 'Print', make: printBench },
+  { id: 'badge', name: 'Badge', make: badgeBench },
+  { id: 'chip', name: 'Chip', make: chipBench },
 ];
 const tabsEl = $('tabs'), panelEl = $('panel'), hintEl = $('hint');
 let active = null;

@@ -1,7 +1,7 @@
-// 9up — the hardware gallery on the home page. Eight small three.js scenes,
+// 9up — the hardware gallery on the home page. Six small three.js scenes,
 // one per card. A single WebGL renderer draws them in turn and each picture is
 // copied onto that card's own 2D canvas, so the page holds one GL context, not
-// eight. Loaded by index.html the first time the gallery comes near the
+// six. Loaded by index.html the first time the gallery comes near the
 // screen; if it cannot start, the drawn SVGs stay where they are.
 
 import * as THREE from 'three';
