@@ -24,6 +24,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- three.js is vendored in vendor/three and loaded only when the hardware gallery comes into view -->
+  <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
   <style>
     :root {
       color-scheme: dark;
@@ -259,6 +261,18 @@
     .bot-art .dot { fill: rgb(var(--cc)); stroke: none; }
     .bot-art .gnd { stroke: rgb(var(--ink) / .16); stroke-width: 1.5; }
     .bot-art .dim { opacity: .45; }
+    .bot-gl { display: block; width: 100%; height: auto; aspect-ratio: 160 / 110; cursor: grab; touch-action: pan-y; }
+    .bot-gl:active { cursor: grabbing; }
+    .bots.gl .bot-art { display: none; }
+    .bot .try { display: inline-block; margin-top: 10px; font-family: var(--display); font-weight: 700; font-size: 13.5px; color: rgb(var(--cc)); }
+    .bot .try:hover { text-decoration: underline; text-underline-offset: 4px; }
+    .lab-cta { margin-top: 20px; padding: clamp(24px, 3vw, 36px); border-radius: 20px; border: 1px solid var(--violet-line); background: linear-gradient(165deg, rgb(var(--violetc) / .12), rgb(var(--ink) / .02) 60%); display: grid; grid-template-columns: 1.2fr 1fr auto; gap: 20px 40px; align-items: center; }
+    .lab-cta h3 { font-size: clamp(22px, 2.2vw, 28px); font-weight: 800; letter-spacing: -.02em; margin-bottom: 8px; }
+    .lab-cta p { font-size: 15px; color: var(--text-2); }
+    .lab-cta ul { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; font-size: 14px; color: var(--text-2); }
+    .lab-cta li { position: relative; padding-left: 18px; }
+    .lab-cta li::before { content: ""; position: absolute; left: 2px; top: .58em; width: 6px; height: 6px; border-radius: 2px; background: var(--violet); }
+    [data-theme="light"] .lab-cta { background: linear-gradient(165deg, rgb(var(--violetc) / .1), #ffffff 60%); box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 8px 24px rgb(15 23 42 / .04); }
     .bots:not(.play) .bot-art * { animation-play-state: paused !important; }
     [data-theme="light"] .bot { box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 8px 24px rgb(15 23 42 / .04); }
 
@@ -418,7 +432,7 @@
       .why li { min-height: 0; }
       .foot { grid-template-columns: 1fr 1fr; }
     }
-    @media (max-width: 1140px) {
+    @media (max-width: 1220px) {
       .nav-toggle { display: block; }
       .nav-links { margin-left: 0; position: absolute; top: 100%; left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 0; padding: 10px var(--pad) 22px; background: rgb(var(--bgc) / .98); border-bottom: 1px solid var(--line); display: none; }
       .nav-links.open { display: flex; }
@@ -429,7 +443,7 @@
       .hero-grid { grid-template-columns: 1fr; gap: 28px; padding-top: 52px; padding-bottom: 104px; }
       .hero-art svg { width: min(400px, 88%); }
       .art-badge.b1 { left: 4%; } .art-badge.b2 { right: 4%; }
-      .head.split, .faq-grid, .contact-grid, .industries, .plans, .order-grid { grid-template-columns: 1fr; }
+      .head.split, .faq-grid, .contact-grid, .industries, .plans, .order-grid, .lab-cta { grid-template-columns: 1fr; }
       .plans { gap: 30px; }
       .plan .for { min-height: 0; }
       .head.split > p { justify-self: start; }
@@ -471,6 +485,7 @@
         <a href="#services">Services</a>
         <a href="#industries">Industries</a>
         <a href="#ordering">Ordering</a>
+        <a href="lab.html">Lab</a>
         <a href="#why">Why 9up</a>
         <a href="#process">Process</a>
         <a href="#pricing">Pricing</a>
@@ -693,12 +708,12 @@
             <span class="pill v">Robotics · Mobility · Play</span>
             <h2>Hardware that moves,<br><em>senses, and plays.</em></h2>
           </div>
-          <p>Not everything we work with sits on a desk. Drones, robots, rideables, and immersive gear — prototyped, customized, or sourced for your program, classroom, or product line.</p>
+          <p>Not everything we work with sits on a desk. Drones, robots, rideables, and immersive gear — prototyped, customized, or sourced for your program, classroom, or product line. Drag any of them to turn it around.</p>
         </div>
         <ul class="bots" id="bots">
           <li class="bot rv">
             <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd" d="M24 92h112"/><ellipse class="d-shadow dot" cx="80" cy="92" rx="20" ry="2.500"/><g class="d-fly"><rect class="f" x="64" y="42" width="32" height="14" rx="7"/><path d="M66 46L44 38M94 46l22-8M44 38v-5M116 38v-5"/><ellipse class="d-prop" cx="44" cy="32" rx="15" ry="2"/><ellipse class="d-prop" cx="116" cy="32" rx="15" ry="2"/><path d="M72 56l-5 10M88 56l5 10M61 66h12M87 66h12"/><circle class="dot" cx="80" cy="49" r="2.500"/></g></svg>
-            <b>Drones</b><span>Aerial platforms, flight control, and camera payloads.</span>
+            <b>Drones</b><span>Aerial platforms, flight control, and camera payloads.</span><a class="try" href="lab.html#fly">Fly one →</a>
           </li>
           <li class="bot rv">
             <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd" d="M24 88h112"/><circle class="dot" cx="126" cy="85" r="1.300"/><circle class="dot" cx="133" cy="86" r="1.300"/><path d="M72 72v14M67 86h11M88 72v14M83 86h11"/><g class="c-body"><path d="M60 52L48 42M59 58l-13-3"/><rect class="f" x="58" y="42" width="44" height="30" rx="15"/><path d="M68 55q11 11 22 0"/><g class="c-head"><rect class="f" x="97" y="24" width="19" height="17" rx="6"/><path d="M116 30l7 3-7 3M101 24q2-6 4 0q2-6 4 0"/><circle class="dot" cx="109" cy="31" r="1.600"/></g></g></svg>
@@ -706,11 +721,11 @@
           </li>
           <li class="bot rv">
             <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd g-ground" d="M10 90h150" stroke-dasharray="10 14"/><g class="g-body"><path class="g-tail" d="M53 52L43 40"/><g class="dim"><path class="g-leg b" style="transform-origin:66px 64px" d="M66 64l-3 12 3 12"/><path class="g-leg" style="transform-origin:98px 64px" d="M98 64l-3 12 3 12"/></g><path class="g-leg" style="transform-origin:60px 64px" d="M60 64l-3 12 3 12"/><path class="g-leg b" style="transform-origin:92px 64px" d="M92 64l-3 12 3 12"/><rect class="f" x="52" y="48" width="54" height="16" rx="6"/><path d="M102 49l6-4M64 56h14"/><rect class="f" x="106" y="32" width="20" height="14" rx="5"/><path d="M110 32l-1-7 7 5"/><circle class="dot" cx="119" cy="38" r="1.600"/></g></svg>
-            <b>Robot dog</b><span>Quadruped robots for teaching, demos, and research.</span>
+            <b>Robot dog</b><span>Quadruped robots for teaching, demos, and research.</span><a class="try" href="lab.html#dog">Program one →</a>
           </li>
           <li class="bot rv">
             <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd" d="M24 88h112"/><rect class="f" x="64" y="80" width="32" height="8" rx="2"/><path d="M72 80v-5h16v5"/><g class="a-1"><path d="M80 72V44"/><g class="a-2"><path d="M80 44h30M110 38v12M110 38h6M110 50h6"/></g><circle class="f" cx="80" cy="44" r="4"/></g><circle class="f" cx="80" cy="72" r="5"/></svg>
-            <b>Robotic arms</b><span>Desktop arms for labs, automation, and training.</span>
+            <b>Robotic arms</b><span>Desktop arms for labs, automation, and training.</span><a class="try" href="lab.html#arm">Operate one →</a>
           </li>
           <li class="bot rv">
             <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd g-ground" d="M10 90h150" stroke-dasharray="10 14"/><g class="s-lines"><path d="M18 58h14"/><path d="M10 68h16"/><path d="M20 78h10"/></g><g class="s-body"><g class="s-wheel"><circle cx="52" cy="80" r="8"/><path d="M52 72v16M44 80h16"/></g><g class="s-wheel"><circle cx="114" cy="80" r="8"/><path d="M114 72v16M106 80h16"/></g><path d="M52 80l9-4h40l7-16"/><path d="M114 80L104 36M97 36h13"/><circle class="dot" cx="110" cy="47" r="2"/></g></svg>
@@ -726,9 +741,23 @@
           </li>
           <li class="bot rv">
             <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd" d="M24 88h112"/><path d="M50 88V30h60v58M50 46h60"/><g class="p-head"><rect class="f" x="58" y="42" width="12" height="10" rx="2"/><path d="M64 52v5"/></g><path d="M58 83h44" stroke-width="3"/><path class="p-l p1" d="M66 79h28"/><path class="p-l p2" d="M66 75h28"/><path class="p-l p3" d="M66 71h28"/><path class="p-l p4" d="M70 67h20"/></svg>
-            <b>3D printers</b><span>Desktop fabrication for prototypes and makerspaces.</span>
+            <b>3D printers</b><span>Desktop fabrication for prototypes and makerspaces.</span><a class="try" href="lab.html#print">Run a print →</a>
           </li>
         </ul>
+        <aside class="lab-cta rv">
+          <div>
+            <h3>Don't just watch. Try it.</h3>
+            <p>The 9up lab is a small simulator that runs in your browser: build a drone on the factory bench, then take the controls.</p>
+          </div>
+          <ul>
+            <li>Assemble a drone</li>
+            <li>Fly it through rings</li>
+            <li>Sort with a robot arm</li>
+            <li>Program a robot dog</li>
+            <li>Fill a 3D-print order</li>
+          </ul>
+          <a class="btn btn-lg btn-primary" href="lab.html">Open the lab →</a>
+        </aside>
       </div>
     </section>
 
@@ -935,7 +964,7 @@
         </div>
         <div>
           <h3>Quick links</h3>
-          <ul><li><a href="#services">Services</a></li><li><a href="#industries">Industries</a></li><li><a href="#ordering">Ordering</a></li><li><a href="#why">Why 9up</a></li><li><a href="#process">Process</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li><li><a href="#contact">Contact</a></li></ul>
+          <ul><li><a href="#services">Services</a></li><li><a href="#industries">Industries</a></li><li><a href="#ordering">Ordering</a></li><li><a href="lab.html">Hands-on lab</a></li><li><a href="#why">Why 9up</a></li><li><a href="#process">Process</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#faq">FAQ</a></li><li><a href="#contact">Contact</a></li></ul>
         </div>
         <div>
           <h3>Services</h3>
@@ -996,6 +1025,13 @@
       var items = document.querySelectorAll('.rv'), bots = document.getElementById('bots');
       if (!('IntersectionObserver' in window)) { items.forEach(function (el) { el.classList.add('in'); }); bots.classList.add('play'); return; }
       new IntersectionObserver(function (entries) { bots.classList.toggle('play', entries[0].isIntersecting); }).observe(bots);
+      // the three.js gallery: fetched when the section comes near; the SVGs above stay if it cannot start
+      var glIO = new IntersectionObserver(function (entries) {
+        if (!entries[0].isIntersecting) return;
+        glIO.disconnect();
+        import('./js/gallery.js').then(function (m) { m.startGallery(bots); }).catch(function (err) { console.warn('3D gallery unavailable, keeping the drawings.', err); });
+      }, { rootMargin: '600px' });
+      glIO.observe(bots);
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
       }, { rootMargin: '0px 0px -8% 0px' });

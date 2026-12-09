@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="The 9up hands-on lab: assemble a drone, fly it, sort blocks with a robot arm, program a robot dog and run a 3D printer — a small simulator in your browser." />
+  <meta name="theme-color" content="#0b1122" />
+  <script>
+    (function () {
+      var t; try { t = localStorage.getItem("theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", t);
+      document.querySelector('meta[name="theme-color"]').content = t === "light" ? "#f8fafc" : "#0b1122";
+    })();
+  </script>
+  <title>9up Lab — hands-on hardware simulator</title>
+  <link rel="canonical" href="https://9up.us/lab.html" />
+  <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <link rel="alternate icon" type="image/png" href="logo.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- three.js is vendored in vendor/three: nothing to install, any static file server will do -->
+  <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --ink: 255 255 255; --fg: 238 242 248; --bgc: 11 17 34; --bgdc: 8 13 26;
+      --tealc: 45 212 191; --violetc: 165 162 255; --amberc: 251 191 36; --skyc: 125 211 252; --redc: 251 113 133;
+      --bg: rgb(var(--bgc)); --bg-deep: rgb(var(--bgdc)); --bg-raise: #101830;
+      --text: rgb(var(--fg)); --text-2: rgb(var(--fg) / .68); --text-3: rgb(var(--fg) / .5);
+      --line: rgb(var(--ink) / .09); --card: rgb(var(--ink) / .04);
+      --teal: rgb(var(--tealc)); --violet: rgb(var(--violetc)); --amber: rgb(var(--amberc));
+      --on-accent: #06201c; --shadow: rgba(0, 0, 0, .3);
+      --display: Manrope, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --body: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --ink: 15 23 42; --fg: 15 23 42; --bgc: 248 250 252; --bgdc: 238 243 248;
+      --tealc: 13 124 114; --violetc: 91 84 224; --amberc: 194 110 8; --skyc: 2 122 190; --redc: 200 40 70;
+      --bg-raise: #ffffff; --text-2: rgb(var(--fg) / .74); --text-3: rgb(var(--fg) / .58);
+      --line: rgb(var(--ink) / .12); --card: #ffffff; --on-accent: #ffffff; --shadow: rgba(15, 23, 42, .12);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: var(--body); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    h1, h2, h3, p, ul, ol { margin: 0; }
+    ul, ol { padding: 0; list-style: none; }
+    button { font: inherit; color: inherit; }
+    [hidden] { display: none !important; }
+    :focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; border-radius: 6px; }
+
+    .bar { flex: none; display: flex; align-items: center; gap: 18px; height: 60px; padding: 0 clamp(14px, 2.4vw, 28px); border-bottom: 1px solid var(--line); background: rgb(var(--bgc) / .92); }
+    .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 800; font-size: 19px; letter-spacing: -.02em; white-space: nowrap; }
+    .brand svg { width: 28px; height: 28px; }
+    .brand small { font-size: 19px; font-weight: 600; opacity: .5; }
+    .tabs { display: flex; gap: 6px; margin: 0 auto; overflow-x: auto; scrollbar-width: none; }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; border: 1px solid transparent; background: none; cursor: pointer; font-family: var(--display); font-weight: 700; font-size: 13.5px; color: var(--text-2); white-space: nowrap; }
+    .tab i { font-style: normal; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; background: rgb(var(--ink) / .08); }
+    .tab:hover { color: var(--text); }
+    .tab[aria-selected="true"] { color: var(--teal); background: rgb(var(--tealc) / .1); border-color: rgb(var(--tealc) / .28); }
+    .tab.done i { background: var(--teal); color: var(--on-accent); }
+    .back { font-size: 13.5px; font-weight: 500; color: var(--text-2); white-space: nowrap; }
+    .back:hover { color: var(--text); }
+    .theme-toggle { position: relative; flex: none; width: 48px; height: 26px; padding: 0; border-radius: 999px; cursor: pointer; background: rgb(var(--ink) / .08); border: 1px solid rgb(var(--ink) / .18); }
+    .theme-toggle span { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: rgb(var(--fg) / .9); transition: transform .25s; }
+    [data-theme="light"] .theme-toggle { background: var(--teal); border-color: var(--teal); }
+    [data-theme="light"] .theme-toggle span { transform: translateX(22px); background: #fff; }
+
+    .lab { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 380px; }
+    #stage { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--bg-deep); }
+    #stage canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; }
+    .hint { position: absolute; left: 16px; bottom: 14px; padding: 7px 12px; border-radius: 9px; font-size: 12.5px; color: var(--text-2); background: rgb(var(--bgc) / .8); border: 1px solid var(--line); pointer-events: none; max-width: calc(100% - 32px); }
+    .toast { position: absolute; left: 50%; top: 18px; transform: translate(-50%, -12px); padding: 10px 18px; border-radius: 999px; font-family: var(--display); font-weight: 700; font-size: 14px; background: var(--teal); color: var(--on-accent); box-shadow: 0 10px 30px var(--shadow); opacity: 0; transition: opacity .3s, transform .3s; pointer-events: none; white-space: nowrap; }
+    .toast.on { opacity: 1; transform: translate(-50%, 0); }
+    #boot { position: absolute; inset: 0; display: grid; place-items: center; padding: 28px; text-align: center; color: var(--text-2); }
+    #boot div { max-width: 460px; }
+    #boot b { display: block; font-family: var(--display); font-size: 20px; color: var(--text); margin-bottom: 8px; }
+    #boot code { display: inline-block; margin-top: 10px; padding: 6px 10px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); font-size: 13px; }
+
+    #panel { overflow-y: auto; padding: 24px; border-left: 1px solid var(--line); background: var(--bg); }
+    .eyebrow { font-size: 11.5px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--teal); }
+    #panel h1 { font-family: var(--display); font-weight: 800; font-size: 26px; letter-spacing: -.025em; line-height: 1.1; margin: 8px 0 10px; }
+    #panel p { color: var(--text-2); }
+    .box { margin-top: 18px; padding: 16px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); }
+    .box h2 { font-family: var(--body); font-size: 11.5px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--text-3); margin-bottom: 12px; }
+    .say { margin-top: 14px; padding: 11px 14px; border-radius: 11px; font-size: 14px; border: 1px solid var(--line); background: var(--card); min-height: 44px; }
+    .say.ok { border-color: rgb(var(--tealc) / .4); background: rgb(var(--tealc) / .1); color: var(--teal); font-weight: 600; }
+    .say.bad { border-color: rgb(var(--redc) / .4); background: rgb(var(--redc) / .1); color: rgb(var(--redc)); }
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border-radius: 10px; border: 1.5px solid rgb(var(--fg) / .2); background: none; cursor: pointer; font-family: var(--display); font-weight: 700; font-size: 14px; white-space: nowrap; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+    .btn:hover { border-color: rgb(var(--fg) / .45); }
+    .btn.primary { background: var(--teal); border-color: var(--teal); color: var(--on-accent); }
+    .btn.on, .btn:active { border-color: var(--teal); background: rgb(var(--tealc) / .14); }
+    .btn.primary:active { background: var(--teal); filter: brightness(.92); }
+    .btn:disabled { opacity: .4; cursor: default; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .row + .row, .box .row + label { margin-top: 10px; }
+    .steps li { display: flex; align-items: center; gap: 12px; }
+    .steps li + li { margin-top: 8px; }
+    .steps button { flex: 1; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: none; cursor: pointer; text-align: left; }
+    .steps button:hover { border-color: rgb(var(--tealc) / .4); }
+    .steps i { flex: none; font-style: normal; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; font-size: 12px; font-weight: 700; background: rgb(var(--ink) / .08); }
+    .steps b { display: block; font-family: var(--display); font-size: 14.5px; }
+    .steps span { display: block; font-size: 12.5px; color: var(--text-3); }
+    .steps .done button { border-color: rgb(var(--tealc) / .3); background: rgb(var(--tealc) / .07); }
+    .steps .done i { background: var(--teal); color: var(--on-accent); }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
+    .stats b { display: block; font-family: var(--display); font-weight: 800; font-size: 19px; font-variant-numeric: tabular-nums; }
+    .stats span { font-size: 11.5px; color: var(--text-3); }
+    .meter { height: 6px; margin-top: 12px; border-radius: 3px; background: rgb(var(--ink) / .1); overflow: hidden; }
+    .meter div { height: 100%; width: 100%; background: var(--teal); transform-origin: left; }
+    .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .keys .btn { padding: 12px 6px; font-size: 13px; }
+    label.slide { display: grid; grid-template-columns: 62px 1fr 46px; align-items: center; gap: 10px; font-size: 13.5px; color: var(--text-2); }
+    label.slide + label.slide { margin-top: 10px; }
+    label.slide output { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+    input[type="range"] { width: 100%; accent-color: var(--teal); }
+    .prog { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; margin: 12px 0; padding: 8px; border-radius: 10px; border: 1px dashed rgb(var(--ink) / .18); }
+    .prog button { padding: 4px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-size: 13px; font-weight: 600; }
+    .prog button.now { background: var(--teal); border-color: var(--teal); color: var(--on-accent); }
+    .prog em { font-style: normal; font-size: 13px; color: var(--text-3); padding: 4px; }
+    .sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+    .sw.on { border-color: var(--text); box-shadow: 0 0 0 2px var(--bg) inset; }
+    .ticket { font-size: 14.5px; }
+    .ticket b { color: var(--amber); }
+    kbd { display: inline-block; padding: 1px 6px; border-radius: 5px; border: 1px solid rgb(var(--ink) / .2); background: var(--card); font: 600 11.5px var(--body); }
+    .note { margin-top: 12px; font-size: 12.5px; color: var(--text-3); }
+
+    @media (max-width: 900px) {
+      body { height: auto; min-height: 100%; }
+      .lab { display: block; }
+      #stage { height: 56vh; min-height: 320px; }
+      #panel { border-left: 0; border-top: 1px solid var(--line); }
+      .back span { display: none; }
+      .brand small { display: none; }
+      .tabs { margin: 0; flex: 1; }
+      .tab { padding: 8px 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .toast, .theme-toggle span { transition: none; } }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <a class="brand" href="index.html" aria-label="9up home"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="bm" x1="0" y1="0" x2="1" y2="1"><stop style="stop-color:var(--teal)"/><stop offset="1" style="stop-color:var(--violet)"/></linearGradient></defs><circle cx="16" cy="16" r="13" fill="none" stroke="url(#bm)" stroke-width="3.5"/><circle cx="16" cy="16" r="5.5" fill="url(#bm)"/></svg><span>9up<small> lab</small></span></a>
+    <div class="tabs" id="tabs" role="tablist" aria-label="Benches"></div>
+    <a class="back" href="index.html#lab">←<span> Back to site</span></a>
+    <button class="theme-toggle" type="button" id="theme-toggle" role="switch" aria-checked="false" aria-label="Light mode"><span></span></button>
+  </header>
+
+  <main class="lab">
+    <div id="stage">
+      <div id="boot"><div><b>Warming up the lab…</b><span id="boot-msg">Loading the 3D benches.</span></div></div>
+      <div class="hint" id="hint" hidden></div>
+      <div class="toast" id="toast" role="status"></div>
+    </div>
+    <aside id="panel" aria-live="polite"></aside>
+  </main>
+
+  <noscript><p style="padding:24px">The lab needs JavaScript. <a href="index.html" style="text-decoration:underline">Back to 9up</a></p></noscript>
+  <script>
+    (function () {
+      var root = document.documentElement, btn = document.getElementById('theme-toggle');
+      function set(t, save) {
+        root.setAttribute('data-theme', t);
+        document.querySelector('meta[name="theme-color"]').content = t === 'light' ? '#f8fafc' : '#0b1122';
+        btn.setAttribute('aria-checked', t === 'light');
+        if (save) { try { localStorage.setItem('theme', t); } catch (e) {} }
+      }
+      set(root.getAttribute('data-theme') || 'dark', false);
+      btn.addEventListener('click', function () { set(root.getAttribute('data-theme') === 'light' ? 'dark' : 'light', true); });
+      // browsers do not load script modules from file://, so say what to do instead of showing nothing
+      if (location.protocol === 'file:') document.getElementById('boot').firstElementChild.innerHTML = '<b>Open the lab through a web server</b>Browsers block 3D modules on pages opened straight from disk. In this folder run<br><code>python3 -m http.server 8000</code><br>and visit <code>http://localhost:8000/lab.html</code>';
+    })();
+  </script>
+  <script type="module" src="js/lab.js"></script>
+</body>
+</html>
