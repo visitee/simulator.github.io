@@ -95,12 +95,15 @@
 
     /* Theme toggle */
     .nav-tools { display: flex; align-items: center; gap: 6px; }
-    .theme-toggle { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; cursor: pointer; color: var(--teal); background: var(--teal-soft); border: 1px solid var(--teal-line); transition: background .2s, border-color .2s, transform .2s; }
-    .theme-toggle:hover { background: rgb(var(--tealc) / .18); border-color: var(--teal); }
-    .theme-toggle:active { transform: scale(.94); }
-    .theme-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
-    .theme-toggle .moon, [data-theme="light"] .theme-toggle .sun { display: none; }
-    [data-theme="light"] .theme-toggle .moon { display: block; }
+    .theme-toggle { position: relative; flex: none; width: 52px; height: 28px; padding: 0; border-radius: 999px; cursor: pointer; background: rgb(var(--ink) / .08); border: 1px solid rgb(var(--ink) / .18); transition: background .25s, border-color .25s; }
+    .theme-toggle::before { content: ""; position: absolute; inset: -9px -6px; }
+    .theme-toggle:hover { border-color: var(--teal); }
+    .theme-toggle .knob { position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgb(var(--fg) / .9); color: rgb(var(--bgc)); box-shadow: 0 1px 4px var(--shadow); transition: transform .28s cubic-bezier(.4, 1.3, .6, 1), background .25s, color .25s; }
+    .theme-toggle:active .knob { transform: scale(.9); }
+    .theme-toggle svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    [data-theme="light"] .theme-toggle { background: var(--teal); border-color: var(--teal); }
+    [data-theme="light"] .theme-toggle .knob { transform: translateX(24px); background: #fff; color: var(--teal); }
+    [data-theme="light"] .theme-toggle:active .knob { transform: translateX(24px) scale(.9); }
     body, .nav, .sec, footer { transition: background-color .3s ease, color .3s ease; }
     *, *::before, *::after { box-sizing: border-box; }
     html { scroll-behavior: smooth; scroll-padding-top: 88px; -webkit-text-size-adjust: 100%; }
@@ -239,6 +242,86 @@
     [data-theme="light"] .cat, [data-theme="light"] .order, [data-theme="light"] .perks { box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 8px 24px rgb(15 23 42 / .04); }
     [data-theme="light"] .order { background: linear-gradient(165deg, rgb(var(--tealc) / .1), #ffffff 60%); }
 
+    /* Lab: animated hardware gallery */
+    .sec.lab { overflow: hidden; border-bottom: 1px solid var(--line); }
+    .sec.lab::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 48px 48px; -webkit-mask-image: radial-gradient(ellipse at 50% 55%, #000 10%, transparent 72%); mask-image: radial-gradient(ellipse at 50% 55%, #000 10%, transparent 72%); pointer-events: none; }
+    .sec.lab .wrap { position: relative; }
+    .bots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .bot { --cc: var(--tealc); padding: 14px 22px 24px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); transition: opacity .6s ease, transform .6s ease, border-color .25s; }
+    .bot:nth-child(8n+2), .bot:nth-child(8n+5) { --cc: var(--violetc); }
+    .bot:nth-child(8n+3), .bot:nth-child(8n+8) { --cc: var(--amberc); }
+    .bot:nth-child(8n+4), .bot:nth-child(8n+6) { --cc: var(--skyc); }
+    .bot:hover { border-color: rgb(var(--cc) / .4); }
+    .bot b { display: block; font-family: var(--display); font-weight: 700; font-size: 16.5px; letter-spacing: -.01em; margin-top: 6px; }
+    .bot > span { display: block; font-size: 13.5px; line-height: 1.5; color: var(--text-2); margin-top: 3px; }
+    .bot-art { width: 100%; height: auto; aspect-ratio: 160 / 110; fill: none; stroke: rgb(var(--cc)); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .bot-art .f { fill: rgb(var(--cc) / .13); }
+    .bot-art .dot { fill: rgb(var(--cc)); stroke: none; }
+    .bot-art .gnd { stroke: rgb(var(--ink) / .16); stroke-width: 1.5; }
+    .bot-art .dim { opacity: .45; }
+    .bots:not(.play) .bot-art * { animation-play-state: paused !important; }
+    [data-theme="light"] .bot { box-shadow: 0 1px 2px rgb(15 23 42 / .04), 0 8px 24px rgb(15 23 42 / .04); }
+
+    .d-fly { transform-origin: 80px 50px; animation: d-fly 4.4s ease-in-out infinite; }
+    .d-prop { transform-box: fill-box; transform-origin: center; animation: d-prop .16s linear infinite alternate; }
+    .d-shadow { transform-box: fill-box; transform-origin: center; animation: d-shadow 4.4s ease-in-out infinite; }
+    @keyframes d-fly { 0%, 100% { transform: translate(-7px, 5px) rotate(-3deg); } 50% { transform: translate(7px, -5px) rotate(3deg); } }
+    @keyframes d-prop { from { transform: scaleX(1); } to { transform: scaleX(.12); } }
+    @keyframes d-shadow { 0%, 100% { transform: translateX(-7px) scale(1.1); opacity: .28; } 50% { transform: translateX(7px) scale(.8); opacity: .16; } }
+
+    .c-body { transform-origin: 80px 72px; animation: c-body 3s ease-in-out infinite; }
+    .c-head { transform-origin: 100px 44px; animation: c-head 3s ease-in-out infinite; }
+    @keyframes c-body { 0%, 38%, 76%, 100% { transform: rotate(0); } 48%, 62% { transform: rotate(34deg); } 55% { transform: rotate(22deg); } }
+    @keyframes c-head { 0%, 38%, 76%, 100% { transform: rotate(0); } 48%, 62% { transform: rotate(40deg); } 55% { transform: rotate(24deg); } 86% { transform: rotate(-8deg); } }
+
+    .g-body { animation: g-bob .45s ease-in-out infinite alternate; }
+    .g-leg { animation: g-leg .9s ease-in-out infinite; }
+    .g-leg.b { animation-delay: -.45s; }
+    .g-tail { transform-origin: 53px 52px; animation: g-tail .5s ease-in-out infinite alternate; }
+    .g-ground { animation: g-ground 1.1s linear infinite; }
+    @keyframes g-bob { from { transform: translateY(0); } to { transform: translateY(-1.5px); } }
+    @keyframes g-leg { 0%, 100% { transform: rotate(20deg); } 50% { transform: rotate(-20deg); } }
+    @keyframes g-tail { from { transform: rotate(-10deg); } to { transform: rotate(16deg); } }
+    @keyframes g-ground { to { stroke-dashoffset: 24; } }
+
+    .a-1 { transform-origin: 80px 72px; animation: a-1 3.8s cubic-bezier(.65, 0, .35, 1) infinite alternate; }
+    .a-2 { transform-origin: 80px 44px; animation: a-2 3.8s cubic-bezier(.65, 0, .35, 1) infinite alternate; }
+    @keyframes a-1 { 0%, 12% { transform: rotate(-26deg); } 88%, 100% { transform: rotate(40deg); } }
+    @keyframes a-2 { 0%, 12% { transform: rotate(10deg); } 88%, 100% { transform: rotate(38deg); } }
+
+    .s-body { animation: g-bob .6s ease-in-out infinite alternate; }
+    .s-wheel { transform-box: fill-box; transform-origin: center; animation: spin .7s linear infinite; }
+    .s-lines path { animation: s-line 1.1s linear infinite; }
+    .s-lines path:nth-child(2) { animation-delay: -.4s; }
+    .s-lines path:nth-child(3) { animation-delay: -.75s; }
+    @keyframes s-line { 0% { transform: translateX(16px); opacity: 0; } 30% { opacity: .7; } 100% { transform: translateX(-14px); opacity: 0; } }
+
+    .k-pad { transform-origin: 80px 60px; animation: k-pad 5s ease-in-out infinite; }
+    .k-b { animation: k-b 2s steps(1) infinite; }
+    .k-sig path { animation: k-sig 2.4s ease-out infinite; }
+    .k-sig path:nth-child(2) { animation-delay: .3s; }
+    @keyframes k-pad { 0%, 100% { transform: translateY(2px) rotate(-4deg); } 50% { transform: translateY(-2px) rotate(4deg); } }
+    @keyframes k-b { 0% { fill: rgb(var(--cc)); } 25%, 100% { fill: transparent; } }
+    @keyframes k-sig { 0% { opacity: 0; } 25% { opacity: .9; } 70%, 100% { opacity: 0; } }
+
+    .v-float { animation: v-float 4.6s ease-in-out infinite; }
+    .v-scan { fill: rgb(var(--cc) / .34); stroke: none; animation: v-scan 3.2s ease-in-out infinite; }
+    .v-spark path { transform-box: fill-box; transform-origin: center; animation: v-spark 2.6s ease-in-out infinite; }
+    .v-spark path:nth-child(2) { animation-delay: -.9s; }
+    .v-spark path:nth-child(3) { animation-delay: -1.7s; }
+    @keyframes v-float { 0%, 100% { transform: translateY(3px); } 50% { transform: translateY(-4px); } }
+    @keyframes v-scan { 0%, 15% { transform: translateX(0); } 70%, 100% { transform: translateX(100px); } }
+    @keyframes v-spark { 0%, 100% { transform: scale(.3); opacity: 0; } 50% { transform: scale(1); opacity: .9; } }
+
+    .p-head { animation: p-head 1.3s ease-in-out infinite alternate; }
+    .p-l { animation: 7s steps(1) infinite; }
+    .p1 { animation-name: p-1; } .p2 { animation-name: p-2; } .p3 { animation-name: p-3; } .p4 { animation-name: p-4; }
+    @keyframes p-head { from { transform: translateX(0); } to { transform: translateX(32px); } }
+    @keyframes p-1 { 0% { opacity: 0; } 8%, 100% { opacity: 1; } }
+    @keyframes p-2 { 0% { opacity: 0; } 30%, 100% { opacity: 1; } }
+    @keyframes p-3 { 0% { opacity: 0; } 52%, 100% { opacity: 1; } }
+    @keyframes p-4 { 0% { opacity: 0; } 74%, 100% { opacity: 1; } }
+
     /* Why */
     .why { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
     .why li { display: flex; flex-direction: column; gap: 18px; min-height: 270px; padding: 28px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
@@ -329,7 +412,7 @@
 
     /* ---------- Responsive ---------- */
     @media (max-width: 1080px) {
-      .why, .steps, .perks { grid-template-columns: repeat(2, 1fr); }
+      .why, .steps, .perks, .bots { grid-template-columns: repeat(2, 1fr); }
       .perks li:nth-child(3) { border-left: 0; }
       .perks li:nth-child(n+3) { border-top: 1px solid var(--line); }
       .why li { min-height: 0; }
@@ -363,11 +446,16 @@
       .faq details p { padding-right: 0; }
       .head { margin-bottom: 40px; }
       .art-badge { font-size: 10px; padding: 6px 10px; }
+      .bots { gap: 12px; }
+      .bot { padding: 8px 14px 18px; }
+      .bot b { font-size: 15px; }
+      .bot > span { font-size: 12.5px; }
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .ring, .pulse { animation: none; }
-      body, .nav, .sec, footer, .theme-toggle { transition: none; }
+      body, .nav, .sec, footer, .theme-toggle, .theme-toggle .knob { transition: none; }
+      .bot-art * { animation: none !important; }
       .rv { opacity: 1; transform: none; transition: none; }
       .btn, .svc { transition: none; }
     }
@@ -391,9 +479,8 @@
         <a class="btn btn-sm btn-primary" href="#contact">Get started →</a>
       </nav>
       <div class="nav-tools">
-        <button class="theme-toggle" type="button" id="theme-toggle" aria-label="Switch to light mode" title="Switch theme">
-          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400"/></svg>
-          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.500 8.500 0 019.500 4a7 7 0 1010.500 10.500z"/></svg>
+        <button class="theme-toggle" type="button" id="theme-toggle" role="switch" aria-checked="false" aria-label="Light mode" title="Light mode on/off">
+          <span class="knob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8.500"/><path d="M6.800 6.800a8 8 0 1010.400 0"/></svg></span>
         </button>
         <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="nav-links">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -594,6 +681,53 @@
           <li><b>Branding &amp; packaging</b><span>Custom logos, packaging, and private-label options on request.</span></li>
           <li><b>Setup &amp; kitting</b><span>Devices pre-configured and bundled so they arrive ready to hand out.</span></li>
           <li><b>After-sales support</b><span>One contact for delivery issues, replacements, and reorders.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Lab -->
+    <section class="sec lab" id="lab">
+      <div class="wrap">
+        <div class="head split rv">
+          <div>
+            <span class="pill v">Robotics · Mobility · Play</span>
+            <h2>Hardware that moves,<br><em>senses, and plays.</em></h2>
+          </div>
+          <p>Not everything we work with sits on a desk. Drones, robots, rideables, and immersive gear — prototyped, customized, or sourced for your program, classroom, or product line.</p>
+        </div>
+        <ul class="bots" id="bots">
+          <li class="bot rv">
+            <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd" d="M24 92h112"/><ellipse class="d-shadow dot" cx="80" cy="92" rx="20" ry="2.500"/><g class="d-fly"><rect class="f" x="64" y="42" width="32" height="14" rx="7"/><path d="M66 46L44 38M94 46l22-8M44 38v-5M116 38v-5"/><ellipse class="d-prop" cx="44" cy="32" rx="15" ry="2"/><ellipse class="d-prop" cx="116" cy="32" rx="15" ry="2"/><path d="M72 56l-5 10M88 56l5 10M61 66h12M87 66h12"/><circle class="dot" cx="80" cy="49" r="2.500"/></g></svg>
+            <b>Drones</b><span>Aerial platforms, flight control, and camera payloads.</span>
+          </li>
+          <li class="bot rv">
+            <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd" d="M24 88h112"/><circle class="dot" cx="126" cy="85" r="1.300"/><circle class="dot" cx="133" cy="86" r="1.300"/><path d="M72 72v14M67 86h11M88 72v14M83 86h11"/><g class="c-body"><path d="M60 52L48 42M59 58l-13-3"/><rect class="f" x="58" y="42" width="44" height="30" rx="15"/><path d="M68 55q11 11 22 0"/><g class="c-head"><rect class="f" x="97" y="24" width="19" height="17" rx="6"/><path d="M116 30l7 3-7 3M101 24q2-6 4 0q2-6 4 0"/><circle class="dot" cx="109" cy="31" r="1.600"/></g></g></svg>
+            <b>Robot chicken</b><span>Playful companion bots for classrooms and STEM kits.</span>
+          </li>
+          <li class="bot rv">
+            <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd g-ground" d="M10 90h150" stroke-dasharray="10 14"/><g class="g-body"><path class="g-tail" d="M53 52L43 40"/><g class="dim"><path class="g-leg b" style="transform-origin:66px 64px" d="M66 64l-3 12 3 12"/><path class="g-leg" style="transform-origin:98px 64px" d="M98 64l-3 12 3 12"/></g><path class="g-leg" style="transform-origin:60px 64px" d="M60 64l-3 12 3 12"/><path class="g-leg b" style="transform-origin:92px 64px" d="M92 64l-3 12 3 12"/><rect class="f" x="52" y="48" width="54" height="16" rx="6"/><path d="M102 49l6-4M64 56h14"/><rect class="f" x="106" y="32" width="20" height="14" rx="5"/><path d="M110 32l-1-7 7 5"/><circle class="dot" cx="119" cy="38" r="1.600"/></g></svg>
+            <b>Robot dog</b><span>Quadruped robots for teaching, demos, and research.</span>
+          </li>
+          <li class="bot rv">
+            <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd" d="M24 88h112"/><rect class="f" x="64" y="80" width="32" height="8" rx="2"/><path d="M72 80v-5h16v5"/><g class="a-1"><path d="M80 72V44"/><g class="a-2"><path d="M80 44h30M110 38v12M110 38h6M110 50h6"/></g><circle class="f" cx="80" cy="44" r="4"/></g><circle class="f" cx="80" cy="72" r="5"/></svg>
+            <b>Robotic arms</b><span>Desktop arms for labs, automation, and training.</span>
+          </li>
+          <li class="bot rv">
+            <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd g-ground" d="M10 90h150" stroke-dasharray="10 14"/><g class="s-lines"><path d="M18 58h14"/><path d="M10 68h16"/><path d="M20 78h10"/></g><g class="s-body"><g class="s-wheel"><circle cx="52" cy="80" r="8"/><path d="M52 72v16M44 80h16"/></g><g class="s-wheel"><circle cx="114" cy="80" r="8"/><path d="M114 72v16M106 80h16"/></g><path d="M52 80l9-4h40l7-16"/><path d="M114 80L104 36M97 36h13"/><circle class="dot" cx="110" cy="47" r="2"/></g></svg>
+            <b>Scooters</b><span>Electric rideables with connected controllers.</span>
+          </li>
+          <li class="bot rv">
+            <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><g class="k-sig"><path d="M72 30q8-7 16 0"/><path d="M65 23q15-13 30 0"/></g><g class="k-pad"><path d="M56 42v-3h12v3M92 42v-3h12v3"/><rect class="f" x="42" y="42" width="76" height="36" rx="18"/><path d="M62 54v12M56 60h12M76 60h3M82 60h3"/><circle class="k-b" cx="98" cy="53" r="2.600"/><circle class="k-b" cx="105" cy="60" r="2.600" style="animation-delay:.5s"/><circle class="k-b" cx="98" cy="67" r="2.600" style="animation-delay:1s"/><circle class="k-b" cx="91" cy="60" r="2.600" style="animation-delay:1.5s"/></g></svg>
+            <b>Consoles</b><span>Gaming consoles, controllers, and handhelds.</span>
+          </li>
+          <li class="bot rv">
+            <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><defs><clipPath id="vrc"><rect x="46" y="40" width="68" height="32" rx="13"/></clipPath></defs><g class="v-spark"><path d="M30 34v6M27 37h6"/><path d="M131 76v6M128 79h6"/><path d="M126 26v4M124 28h4"/></g><g class="v-float"><path d="M60 40q20-15 40 0M46 50q-10 2-10 12M114 50q10 2 10 12"/><rect class="f" x="46" y="40" width="68" height="32" rx="13"/><g clip-path="url(#vrc)"><path class="v-scan" d="M40 36l-10 40h12l10-40z"/></g><path d="M72 72q8-9 16 0"/><circle class="dot" cx="104" cy="48" r="1.600"/></g></svg>
+            <b>VR headsets</b><span>Immersive gear for simulation and learning.</span>
+          </li>
+          <li class="bot rv">
+            <svg class="bot-art" viewBox="0 0 160 110" aria-hidden="true"><path class="gnd" d="M24 88h112"/><path d="M50 88V30h60v58M50 46h60"/><g class="p-head"><rect class="f" x="58" y="42" width="12" height="10" rx="2"/><path d="M64 52v5"/></g><path d="M58 83h44" stroke-width="3"/><path class="p-l p1" d="M66 79h28"/><path class="p-l p2" d="M66 75h28"/><path class="p-l p3" d="M66 71h28"/><path class="p-l p4" d="M70 67h20"/></svg>
+            <b>3D printers</b><span>Desktop fabrication for prototypes and makerspaces.</span>
+          </li>
         </ul>
       </div>
     </section>
@@ -822,7 +956,7 @@
       function setTheme(t, save) {
         root.setAttribute('data-theme', t);
         themeMeta.content = t === 'light' ? '#f8fafc' : '#0b1122';
-        themeBtn.setAttribute('aria-label', 'Switch to ' + (t === 'light' ? 'dark' : 'light') + ' mode');
+        themeBtn.setAttribute('aria-checked', t === 'light');
         if (save) { try { localStorage.setItem('theme', t); } catch (e) {} }
       }
       setTheme(root.getAttribute('data-theme') || 'dark', false);
@@ -859,8 +993,9 @@
 
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { var art = document.querySelector('.hero-art svg'); if (art && art.pauseAnimations) art.pauseAnimations(); }
 
-      var items = document.querySelectorAll('.rv');
-      if (!('IntersectionObserver' in window)) { items.forEach(function (el) { el.classList.add('in'); }); return; }
+      var items = document.querySelectorAll('.rv'), bots = document.getElementById('bots');
+      if (!('IntersectionObserver' in window)) { items.forEach(function (el) { el.classList.add('in'); }); bots.classList.add('play'); return; }
+      new IntersectionObserver(function (entries) { bots.classList.toggle('play', entries[0].isIntersecting); }).observe(bots);
       var io = new IntersectionObserver(function (entries) {
         entries.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); } });
       }, { rootMargin: '0px 0px -8% 0px' });
