@@ -1,0 +1,112 @@
+/* 9up Christmas special.
+   Everything here is scoped to :root[data-festive="on"], which the script in each page's <head>
+   sets from 1 December to 1 January (or with ?xmas=1). Remove this file's <link> and js/xmas.js
+   to retire the theme; nothing else depends on it. */
+
+/* ---------- Palette: midnight pine (dark) ---------- */
+:root[data-festive="on"] {
+  --fg: 245 241 230;
+  --bgc: 10 26 21;
+  --bgdc: 6 18 15;
+  --bg-raise: #10261f;
+  --tealc: 242 201 109;   /* candle gold takes the lead accent */
+  --violetc: 255 128 128; /* holly berry */
+  --amberc: 116 222 160;  /* spruce */
+  --skyc: 176 220 245;    /* frost */
+  --redc: 255 120 120;
+  --on-accent: #2a1c03;
+  --node: #10261f;
+  --globe-1: #1d5c45;
+  --globe-2: #08221a;
+  --hero-glow: #164232;
+  --grid: rgba(190, 230, 200, .05);
+  --xm-red-1: #d5303e;
+  --xm-red-2: #b81f2e;
+  --xm-flake: 255 255 255;
+}
+
+/* ---------- Palette: snow day (light) ---------- */
+:root[data-festive="on"][data-theme="light"] {
+  --ink: 20 38 32;
+  --fg: 20 38 32;
+  --bgc: 248 250 248;
+  --bgdc: 235 243 238;
+  --bg-raise: #ffffff;
+  --tealc: 21 104 73;     /* pine */
+  --violetc: 186 32 48;   /* cranberry */
+  --amberc: 158 108 6;    /* old gold */
+  --skyc: 24 108 160;
+  --redc: 200 40 70;
+  --on-accent: #ffffff;
+  --node: #ffffff;
+  --globe-1: #f1fbf5;
+  --globe-2: #bfe3cf;
+  --hero-glow: #dcefe4;
+  --grid: rgba(20, 60, 40, .06);
+  --shadow: rgba(20, 45, 35, .12);
+  --xm-flake: 126 160 182;
+}
+
+/* ---------- Red for the things you press ---------- */
+[data-festive="on"] .btn-primary,
+[data-festive="on"] .btn.primary {
+  background: linear-gradient(var(--xm-red-1), var(--xm-red-2));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 8px 26px rgb(200 38 52 / .36), inset 0 1.5px 0 rgb(255 255 255 / .22);
+}
+[data-festive="on"] .plan .flag { background: var(--xm-red-2); color: #fff; }
+
+/* Hard-coded colours in the base sheet */
+[data-festive="on"] .steps li::before { background: linear-gradient(135deg, #f0595f, #ff9c9c); }
+[data-festive="on"] .steps li:nth-child(2)::before { background: linear-gradient(135deg, #4fcf8c, #9be8be); }
+[data-festive="on"] .steps li:nth-child(3)::before { background: linear-gradient(135deg, #f2c96d, #f9e2a6); }
+[data-festive="on"] .steps li:nth-child(4)::before { background: linear-gradient(135deg, #a9d8f3, #dbeffb); }
+[data-festive="on"] .plan li::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17' fill='none' stroke='%23f2c96d' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8.8l2.3 2.3L12 6.3'/%3E%3C/svg%3E"); }
+[data-festive="on"][data-theme="light"] .plan li::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17' fill='none' stroke='%23156849' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8.8l2.3 2.3L12 6.3'/%3E%3C/svg%3E"); }
+[data-festive="on"][data-theme="light"] .svc:hover { box-shadow: 0 1px 2px rgb(20 38 32 / .05), 0 14px 32px rgb(21 104 73 / .12); }
+
+/* ---------- Holiday switch (shown only in season) ---------- */
+.festive-toggle { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 50%; cursor: pointer; background: rgb(var(--ink) / .08); border: 1px solid rgb(var(--ink) / .18); color: var(--text-2); transition: color .2s, border-color .2s, background .2s; }
+.festive-toggle[hidden] { display: none; }
+.festive-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.festive-toggle:hover { border-color: var(--teal); color: var(--text); }
+.festive-toggle[aria-pressed="true"] { color: var(--teal); border-color: var(--teal-line, rgb(var(--tealc) / .3)); background: rgb(var(--tealc) / .12); }
+
+/* ---------- String lights under the header ---------- */
+.xm-lights { display: none; }
+[data-festive="on"] .bar { position: relative; z-index: 5; }
+[data-festive="on"] .xm-lights {
+  display: block; position: absolute; left: 0; right: 0; top: 100%; height: 24px; z-index: -1; pointer-events: none;
+  background: repeat-x 0 0 / 160px 24px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='24'%3E%3Cpath d='M0 2q20 8 40 0t40 0 40 0 40 0' fill='none' stroke='white' stroke-opacity='.28' stroke-width='1.2'/%3E%3Cg fill='%2393a39b'%3E%3Crect x='18' y='5.500' width='4' height='3.500' rx='1'/%3E%3Crect x='58' y='5.500' width='4' height='3.500' rx='1'/%3E%3Crect x='98' y='5.500' width='4' height='3.500' rx='1'/%3E%3Crect x='138' y='5.500' width='4' height='3.500' rx='1'/%3E%3C/g%3E%3C/svg%3E");
+}
+[data-festive="on"][data-theme="light"] .xm-lights {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='24'%3E%3Cpath d='M0 2q20 8 40 0t40 0 40 0 40 0' fill='none' stroke='%2314261f' stroke-opacity='.42' stroke-width='1.2'/%3E%3Cg fill='%2355665e'%3E%3Crect x='18' y='5.500' width='4' height='3.500' rx='1'/%3E%3Crect x='58' y='5.500' width='4' height='3.500' rx='1'/%3E%3Crect x='98' y='5.500' width='4' height='3.500' rx='1'/%3E%3Crect x='138' y='5.500' width='4' height='3.500' rx='1'/%3E%3C/g%3E%3C/svg%3E");
+}
+.xm-lights::before, .xm-lights::after { content: ""; position: absolute; inset: 0; background: repeat-x 0 0 / 160px 24px; animation: xm-twinkle 3.6s ease-in-out infinite; }
+/* red + spruce bulbs */
+.xm-lights::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='24'%3E%3Cg fill='%23ff5a5f'%3E%3Ccircle cx='20' cy='14' r='9.500' opacity='.13'/%3E%3Ccircle cx='20' cy='14' r='6.500' opacity='.18'/%3E%3Cellipse cx='20' cy='14' rx='3.600' ry='5'/%3E%3C/g%3E%3Cg fill='%2345cf88'%3E%3Ccircle cx='100' cy='14' r='9.500' opacity='.13'/%3E%3Ccircle cx='100' cy='14' r='6.500' opacity='.18'/%3E%3Cellipse cx='100' cy='14' rx='3.600' ry='5'/%3E%3C/g%3E%3C/svg%3E"); }
+/* gold + frost bulbs, half a beat behind */
+.xm-lights::after { animation-delay: -1.8s; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='24'%3E%3Cg fill='%23ffc94d'%3E%3Ccircle cx='60' cy='14' r='9.500' opacity='.13'/%3E%3Ccircle cx='60' cy='14' r='6.500' opacity='.18'/%3E%3Cellipse cx='60' cy='14' rx='3.600' ry='5'/%3E%3C/g%3E%3Cg fill='%2379c8f5'%3E%3Ccircle cx='140' cy='14' r='9.500' opacity='.13'/%3E%3Ccircle cx='140' cy='14' r='6.500' opacity='.18'/%3E%3Cellipse cx='140' cy='14' rx='3.600' ry='5'/%3E%3C/g%3E%3C/svg%3E"); }
+@keyframes xm-twinkle { 0%, 100% { opacity: 1; } 50% { opacity: .38; } }
+[data-festive="on"] .toast { top: 34px; }
+
+/* ---------- Snow ---------- */
+.xm-snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
+:root:not([data-festive="on"]) .xm-snow { display: none; }
+
+/* ---------- Hero: the globe hangs as a bauble ---------- */
+[data-festive="on"] .xm { display: inline; }
+.xm-star { transform-box: fill-box; transform-origin: center; animation: xm-star 3.6s ease-in-out infinite; }
+@keyframes xm-star { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.78); opacity: .7; } }
+
+/* ---------- Footer greeting ---------- */
+.xm-note { display: none; }
+[data-festive="on"] .xm-note { display: inline; color: var(--teal); font-weight: 600; }
+[data-festive="on"] .xm-swap { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .xm-lights::before, .xm-lights::after, .xm-star { animation: none; }
+  .festive-toggle { transition: none; }
+}
