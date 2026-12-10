@@ -115,7 +115,7 @@ export function startGallery(list) {
   new MutationObserver(() => {
     for (const c of cards) c.P.set(accentOf(c.el), isLight());
     if (!running) draw(0);
-  }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  }).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-festive'] });
   new ResizeObserver(() => { if (!running) draw(0); }).observe(list);
   still.addEventListener('change', update);
   document.addEventListener('visibilitychange', update);

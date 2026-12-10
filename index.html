@@ -7,10 +7,15 @@
   <meta name="theme-color" content="#0b1122" />
   <script>
     (function () {
-      var t; try { t = localStorage.getItem("theme"); } catch (e) {}
+      var root = document.documentElement, t, f; try { t = localStorage.getItem("theme"); f = localStorage.getItem("festive"); } catch (e) {}
       if (t !== "light" && t !== "dark") t = window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
-      document.documentElement.setAttribute("data-theme", t);
-      document.querySelector('meta[name="theme-color"]').content = t === "light" ? "#f8fafc" : "#0b1122";
+      root.setAttribute("data-theme", t);
+      // Christmas special (xmas.css + js/xmas.js): on by itself from 1 December to 1 January, unless the visitor switched it off.
+      // ?xmas=1 or ?xmas=0 in the address previews it at any time of year.
+      var q = /[?&]xmas=([01])/.exec(location.search), d = new Date(), season = d.getMonth() === 11 || (d.getMonth() === 0 && d.getDate() === 1);
+      var x = q ? q[1] === "1" : season && f !== "off";
+      if (season || q) root.setAttribute("data-festive", x ? "on" : "off");
+      document.querySelector('meta[name="theme-color"]').content = x ? (t === "light" ? "#f8faf8" : "#0a1a15") : (t === "light" ? "#f8fafc" : "#0b1122");
     })();
   </script>
   <meta property="og:title" content="9up — Healthcare &amp; education technology, built to fit" />
@@ -452,6 +457,7 @@
       .btn, .svc { transition: none; }
     }
   </style>
+  <link rel="stylesheet" href="xmas.css" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -472,6 +478,7 @@
         <a class="btn btn-sm btn-primary" href="#contact">Get started →</a>
       </nav>
       <div class="nav-tools">
+        <button class="festive-toggle" type="button" id="festive-toggle" aria-pressed="false" aria-label="Holiday theme" title="Holiday theme on/off" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M3.3 7l17.4 10M20.7 7L3.300 17M9.500 3.500L12 6l2.500-2.500M9.500 20.500L12 18l2.500 2.500"/></svg></button>
         <button class="theme-toggle" type="button" id="theme-toggle" role="switch" aria-checked="false" aria-label="Light mode" title="Light mode on/off">
           <span class="knob"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8.500"/><path d="M6.800 6.800a8 8 0 1010.400 0"/></svg></span>
         </button>
@@ -524,6 +531,14 @@
             <circle cx="270" cy="270" r="56" fill="url(#g3)" stroke-width="1.600" style="stroke:var(--teal)"/>
             <g stroke-width="1.100" opacity=".75" clip-path="url(#gc)" style="stroke:var(--teal)"><ellipse cx="270" cy="270" rx="56" ry="56"><animate attributeName="rx" dur="18s" repeatCount="indefinite" values="56.0;55.5;54.1;51.7;48.5;44.4;39.6;34.1;28.0;21.4;14.5;7.3;0.0;7.3;14.5;21.4;28.0;34.1;39.6;44.4;48.5;51.7;54.1;55.5;56.0"/></ellipse><ellipse cx="270" cy="270" rx="39" ry="56"><animate attributeName="rx" dur="18s" repeatCount="indefinite" values="39.6;34.1;28.0;21.4;14.5;7.3;0.0;7.3;14.5;21.4;28.0;34.1;39.6;44.4;48.5;51.7;54.1;55.5;56.0;55.5;54.1;51.7;48.5;44.4;39.6"/></ellipse><ellipse cx="270" cy="270" rx="0" ry="56"><animate attributeName="rx" dur="18s" repeatCount="indefinite" values="0.0;7.3;14.5;21.4;28.0;34.1;39.6;44.4;48.5;51.7;54.1;55.5;56.0;55.5;54.1;51.7;48.5;44.4;39.6;34.1;28.0;21.4;14.5;7.3;0.0"/></ellipse><ellipse cx="270" cy="270" rx="39" ry="56"><animate attributeName="rx" dur="18s" repeatCount="indefinite" values="39.6;44.4;48.5;51.7;54.1;55.5;56.0;55.5;54.1;51.7;48.5;44.4;39.6;34.1;28.0;21.4;14.5;7.3;0.0;7.3;14.5;21.4;28.0;34.1;39.6"/></ellipse><ellipse cx="270" cy="223.6" rx="31.3" ry="5.0"/><ellipse cx="270" cy="243.7" rx="49.4" ry="7.9"/><ellipse cx="270" cy="270.0" rx="56.0" ry="9.0"/><ellipse cx="270" cy="296.3" rx="49.4" ry="7.9"/><ellipse cx="270" cy="316.4" rx="31.3" ry="5.0"/></g>
             <circle cx="250" cy="248" r="30" fill="url(#g4)"/>
+            <!-- Christmas special: the globe hangs as a bauble from a star (shown by xmas.css) -->
+            <g class="xm" display="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M270 44V180" stroke-width="1.2" style="stroke:rgb(var(--tealc) / .55)"/>
+              <circle cx="270" cy="185" r="5.500" stroke-width="1.600" style="stroke:var(--teal)"/>
+              <rect x="258" y="189" width="24" height="12" rx="3.500" stroke-width="1.600" style="fill:var(--node);stroke:var(--teal)"/>
+              <path d="M264 193v4M270 193v4M276 193v4" stroke-width="1.200" style="stroke:rgb(var(--tealc) / .6)"/>
+              <path class="xm-star" d="M270 12l4.200 13.800L288 30l-13.800 4.200L270 48l-4.200-13.800L252 30l13.800-4.200z" style="fill:var(--teal)"/>
+            </g>
             <!-- nodes -->
             <g stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <g transform="translate(118 132)">
@@ -946,10 +961,11 @@
           <ul><li>9up LLC<br>1111B S Governors Ave STE 23216<br>Dover, DE 19904, United States</li><li><a href="mailto:info@9up.us">info@9up.us</a></li></ul>
         </div>
       </div>
-      <div class="legal"><span>© <span id="year">2026</span> 9up LLC. All rights reserved.</span><span>Technology, built to fit.</span></div>
+      <div class="legal"><span>© <span id="year">2026</span> 9up LLC. All rights reserved.</span><span class="xm-swap">Technology, built to fit.</span><span class="xm-note">Happy holidays from 9up.</span></div>
     </div>
   </footer>
 
+  <script src="js/xmas.js"></script>
   <script>
     (function () {
       var root = document.documentElement, themeBtn = document.getElementById('theme-toggle'), themeMeta = document.querySelector('meta[name="theme-color"]');

@@ -42,6 +42,10 @@ function accent(name) {
   return new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
 }
 const cssOf = (name) => `rgb(var(--${name}c))`;
+/** What a theme colour is called on screen: the Christmas special (xmas.css) repaints the four slots. */
+const XMAS_NAMES = { dark: { teal: 'gold', violet: 'red', amber: 'green', sky: 'frost' }, light: { teal: 'green', violet: 'red', amber: 'gold', sky: 'blue' } };
+const nameOf = (name) => (root.getAttribute('data-festive') === 'on' ? XMAS_NAMES[isLight() ? 'light' : 'dark'][name] : name);
+const relabels = []; // run when the theme changes, to rewrite colour names already on screen
 const pals = [], tints = [];
 function pal(name) {
   const P = palette(accent(name), isLight());
@@ -105,12 +109,14 @@ function makeScene(shadowHalf = 7) {
   scene.userData = {
     sun,
     theme(light) {
-      const bg = light ? 0xe6edf5 : 0x080d1a;
+      // the Christmas special (xmas.css) swaps the navy bench for a pine one
+      const xmas = root.getAttribute('data-festive') === 'on';
+      const bg = xmas ? (light ? 0xe6efe9 : 0x06120f) : (light ? 0xe6edf5 : 0x080d1a);
       scene.background.set(bg);
       scene.fog.color.set(bg);
-      floor.material.color.set(light ? 0xf1f5f9 : 0x101a36);
+      floor.material.color.set(xmas ? (light ? 0xf2f6f3 : 0x0f241d) : (light ? 0xf1f5f9 : 0x101a36));
       if (grid) { scene.remove(grid); grid.geometry.dispose(); grid.material.dispose(); }
-      grid = new THREE.GridHelper(120, 120, light ? 0xb9c5d6 : 0x3a4d80, light ? 0xd5dde8 : 0x222f58);
+      grid = new THREE.GridHelper(120, 120, xmas ? (light ? 0xb9cfc2 : 0x3a6b55) : (light ? 0xb9c5d6 : 0x3a4d80), xmas ? (light ? 0xd5e2da : 0x1f3d31) : (light ? 0xd5dde8 : 0x222f58));
       grid.position.y = 0.003;
       scene.add(grid);
     },
@@ -703,7 +709,7 @@ function printBench() {
   });
   const shapeBtns = group(Object.entries(SHAPES).map(([k, v]) => [v.name, k]), (v) => { pick.shape = v; });
   const qualBtns = group(QUAL.map((q, i) => [`${q.name} ${q.mm} mm`, i]), (v) => { pick.q = +v; });
-  const swatches = COLOURS.map((c) => h('button', { class: 'sw', type: 'button', title: c, 'aria-label': c, style: `background:${cssOf(c)}`, onclick: () => { if (!printing) { pick.colour = c; sync(); } } }));
+  const swatches = COLOURS.map((c) => h('button', { class: 'sw', type: 'button', title: nameOf(c), 'aria-label': nameOf(c), style: `background:${cssOf(c)}`, onclick: () => { if (!printing) { pick.colour = c; sync(); } } }));
 
   function sync() {
     shapeBtns.forEach((b) => b.classList.toggle('on', b.value === pick.shape));
@@ -720,9 +726,14 @@ function printBench() {
     do {
       ticket = { shape: shapes[Math.floor(Math.random() * shapes.length)], q: Math.floor(Math.random() * QUAL.length), colour: COLOURS[Math.floor(Math.random() * COLOURS.length)] };
     } while (ticket.shape === pick.shape && ticket.q === pick.q && ticket.colour === pick.colour);
-    const q = QUAL[ticket.q];
-    ticketEl.replaceChildren('A ', h('b', null, `${ticket.colour} ${SHAPES[ticket.shape].name.toLowerCase()}`), ', ', h('b', null, `${q.name.toLowerCase()} finish`), ` (${q.mm} mm layers).`);
+    label();
   }
+  function label() {
+    const q = QUAL[ticket.q];
+    ticketEl.replaceChildren('A ', h('b', null, `${nameOf(ticket.colour)} ${SHAPES[ticket.shape].name.toLowerCase()}`), ', ', h('b', null, `${q.name.toLowerCase()} finish`), ` (${q.mm} mm layers).`);
+    swatches.forEach((b, i) => { b.title = nameOf(COLOURS[i]); b.setAttribute('aria-label', b.title); });
+  }
+  relabels.push(label);
   function start() {
     if (printing) return;
     if (job) { printer.plate.remove(job.mesh); job.mesh.geometry.dispose(); job.mesh.dispose(); }
@@ -741,7 +752,7 @@ function printBench() {
     printBtn.disabled = false;
     const m = job.made, wrong = [];
     if (m.shape !== ticket.shape) wrong.push(`a ${SHAPES[ticket.shape].name.toLowerCase()}`);
-    if (m.colour !== ticket.colour) wrong.push(`in ${ticket.colour}`);
+    if (m.colour !== ticket.colour) wrong.push(`in ${nameOf(ticket.colour)}`);
     if (m.q !== ticket.q) wrong.push(`at ${QUAL[ticket.q].name.toLowerCase()} quality`);
     if (wrong.length) return say.set(`Printed fine, but the order asked for it ${wrong.join(', ')}. Change the settings and print again.`.replace('for it a ', 'for a '), 'bad');
     filled++;
@@ -1038,7 +1049,8 @@ new MutationObserver(() => {
   for (const [P, name] of pals) P.set(accent(name), light);
   tints.forEach(paint);
   for (const s of scenes) s.userData.theme(light);
-}).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+  for (const f of relabels) f();
+}).observe(root, { attributes: true, attributeFilter: ['data-theme', 'data-festive'] });
 
 window.addEventListener('hashchange', () => go(location.hash.slice(1)));
 go(location.hash.slice(1));
